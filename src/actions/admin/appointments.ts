@@ -1,0 +1,68 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { after } from "next/server";
+import { z } from "zod";
+import { prisma } from "@/lib/db";
+import { requireAdmin } from "@/lib/session";
+import { APPOINTMENT_STATUSES } from "@/lib/constants";
+import { BookingError, createAppointment } from "@/lib/booking";
+import { notify } from "@/lib/notifications";
+import { isDateKey, isTimeKey, zonedDate } from "@/lib/time";
+import { offerReleasedSlot } from "@/lib/waitlist";
+import type { FormState } from "@/actions/auth";
+
+async function loadAppointment(id: string) {
+  return prisma.appointment.findUniqueOrThrow({ where: { id } });
+}
+
+export async function setAppointmentStatus(formData: FormData) {
+  await requireAdmin();
+  const id = String(formData.get("id"));
+  const status = z.enum(APPOINTMENT_STATUSES).parse(formData.get("status"));
+  const appt = await loadAppointment(id);
+
+  await prisma.appointment.update({
+    where: { id },
+    data: { status, cancelledAt: status === "CANCELLED" ? new Date() : null },
+  });
+  if (status === "CANCELLED" && appt.status !== "CANCELLED") {
+    await notify({ type: "APPOINTMENT_CANCELLED", appointmentId: id, by: "STAFF" });
+    after(() => offerReleasedSlot(appt).catch((e) => console.error("[lista de espera]", e)));
+  } else {
+    await notify({ type: "APPOINTMENT_STATUS_CHANGED", appointmentId: id, status });
+  }
+  revalidatePath("/admin", "layout");
+}
+
+const rescheduleSchema = z.object({
+  id: z.string().min(1),
+  date: z.string().refine(isDateKey, "Fecha inválida."),
+  time: z.string().refine(isTimeKey, "Elegí un horario."),
+});
+
+export async function staffReschedule(_: FormState, formData: FormData): Promise<FormState> {
+  await requireAdmin();
+  const parsed = rescheduleSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message };
+  const appt = await loadAppointment(parsed.data.id);
+  try {
+    const created = await createAppointment({
+      patientId: appt.patientId,
+      professionalId: appt.professionalId,
+      serviceId: appt.serviceId,
+      start: zonedDate(parsed.data.date, parsed.data.time),
+      modality: appt.modality === "ONLINE" ? "ONLINE" : "IN_PERSON",
+      coverage: appt.coverage,
+      notes: appt.notes,
+      replaceAppointmentId: appt.id,
+    });
+    await notify({ type: "APPOINTMENT_RESCHEDULED", appointmentId: created.id, previousId: appt.id });
+    after(() => offerReleasedSlot(appt).catch((e) => console.error("[lista de espera]", e)));
+  } catch (e) {
+    if (e instanceof BookingError) return { ok: false, message: e.message };
+    throw e;
+  }
+  revalidatePath("/admin", "layout");
+  return { ok: true, message: "Turno reprogramado. El turno anterior quedó cancelado." };
+}

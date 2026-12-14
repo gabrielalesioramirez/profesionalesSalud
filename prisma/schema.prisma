@@ -1,0 +1,221 @@
+// Esquema del consultorio.
+// Se usa SQLite en local (cero configuración). Para producción, cambiar
+// `provider` a "postgresql" y DATABASE_URL a la cadena de Postgres.
+//
+// Los "enums" se guardan como String (SQLite) y se validan en
+// src/lib/constants.ts con tipos TypeScript + zod.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+/// Pacientes, profesionales y administradores comparten la tabla User.
+model User {
+  id              String    @id @default(cuid())
+  name            String
+  email           String    @unique
+  passwordHash    String?
+  image           String?
+  /// PATIENT | ADMIN  (los profesionales con acceso al panel son ADMIN)
+  role            String    @default("PATIENT")
+  phone           String?
+  insuranceId     String?
+  insurance       Insurance? @relation(fields: [insuranceId], references: [id], onDelete: SetNull)
+  insuranceNumber String?
+  notes           String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  professional    Professional?
+  appointments    Appointment[]
+  waitlist        WaitlistEntry[]
+}
+
+model Professional {
+  id        String   @id @default(cuid())
+  /// Cuenta con la que el profesional ingresa al panel (opcional).
+  userId    String?  @unique
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  name      String
+  /// Ej.: "Lic. en Kinesiología y Fisiatría"
+  title     String
+  /// Matrícula / credencial: "MP 4512"
+  license   String
+  specialty String
+  bio       String
+  photoUrl  String?
+  active    Boolean  @default(true)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+
+  services     ProfessionalService[]
+  availability AvailabilityRule[]
+  timeOff      TimeOff[]
+  appointments Appointment[]
+  waitlist     WaitlistEntry[]
+}
+
+model Service {
+  id          String   @id @default(cuid())
+  name        String
+  slug        String   @unique
+  category    String
+  description String
+  durationMin Int
+  /// Cantidad máxima de pacientes que comparten un mismo turno (1 = individual).
+  capacity    Int      @default(1)
+  /// IN_PERSON | ONLINE | BOTH
+  modality    String   @default("IN_PERSON")
+  /// Precio orientativo en pesos (null = no se publica).
+  price       Int?
+  active      Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+
+  professionals ProfessionalService[]
+  appointments  Appointment[]
+  waitlist      WaitlistEntry[]
+}
+
+model ProfessionalService {
+  professionalId String
+  serviceId      String
+  professional   Professional @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+  service        Service      @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+
+  @@id([professionalId, serviceId])
+}
+
+/// Franja semanal recurrente de atención.
+model AvailabilityRule {
+  id             String       @id @default(cuid())
+  professionalId String
+  professional   Professional @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+  /// 0 = domingo … 6 = sábado
+  weekday        Int
+  /// "HH:MM" en hora local del consultorio
+  startTime      String
+  endTime        String
+  /// Cada cuántos minutos comienza un turno dentro de la franja.
+  slotMinutes    Int          @default(60)
+
+  @@index([professionalId, weekday])
+}
+
+/// Bloqueos puntuales: vacaciones, licencias, feriados, pausas.
+model TimeOff {
+  id             String       @id @default(cuid())
+  professionalId String
+  professional   Professional @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+  start          DateTime
+  end            DateTime
+  reason         String
+
+  @@index([professionalId, start])
+}
+
+model Appointment {
+  id             String       @id @default(cuid())
+  patientId      String
+  patient        User         @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  professionalId String
+  professional   Professional @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+  serviceId      String
+  service        Service      @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  start          DateTime
+  end            DateTime
+  /// PENDING | CONFIRMED | CANCELLED | COMPLETED | NO_SHOW
+  status         String       @default("CONFIRMED")
+  /// IN_PERSON | ONLINE
+  modality       String       @default("IN_PERSON")
+  /// Cobertura informada al reservar (texto, queda como registro histórico).
+  coverage       String?
+  notes          String?
+  cancelledAt    DateTime?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@index([professionalId, start])
+  @@index([patientId, start])
+}
+
+model Insurance {
+  id         String  @id @default(cuid())
+  name       String  @unique
+  /// OBRA_SOCIAL | PREPAGA | PARTICULAR
+  kind       String  @default("OBRA_SOCIAL")
+  /// Condiciones: coseguro, autorización previa, planes aceptados…
+  conditions String?
+  active     Boolean @default(true)
+
+  users User[]
+}
+
+model GalleryImage {
+  id        String   @id @default(cuid())
+  url       String
+  caption   String
+  /// SPACE | TEAM
+  category  String   @default("SPACE")
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+}
+
+model WaitlistEntry {
+  id             String        @id @default(cuid())
+  userId         String?
+  user           User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+  name           String
+  email          String
+  phone          String?
+  serviceId      String
+  service        Service       @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  professionalId String?
+  professional   Professional? @relation(fields: [professionalId], references: [id], onDelete: SetNull)
+  /// "YYYY-MM-DD" deseado (opcional)
+  preferredDate  String?
+  notes          String?
+  /// OPEN (esperando) | NOTIFIED (avisado, sigue esperando) | CLOSED
+  status         String        @default("OPEN")
+  notifiedAt     DateTime?
+  closedAt       DateTime?
+  createdAt      DateTime      @default(now())
+
+  offers         WaitlistOffer[]
+}
+
+/// Aviso enviado a un pedido de lista de espera por un lugar liberado.
+model WaitlistOffer {
+  id                  String        @id @default(cuid())
+  entryId             String
+  entry               WaitlistEntry @relation(fields: [entryId], references: [id], onDelete: Cascade)
+  serviceId           String
+  professionalId      String
+  start               DateTime
+  /// SENT | SKIPPED (canal sin configurar o sin dato) | FAILED
+  emailStatus         String
+  whatsappStatus      String
+  error               String?
+  /// MANUAL (desde el panel) | RELEASE (cancelación / reprogramación)
+  trigger             String        @default("RELEASE")
+  /// Turno con el que el paciente aprovechó el aviso.
+  bookedAppointmentId String?
+  createdAt           DateTime      @default(now())
+
+  @@unique([entryId, start])
+  @@index([createdAt])
+}
+
+/// Configuración editable desde el panel (fila única, id = 1).
+model ClinicSettings {
+  id                    Int      @id @default(1)
+  /// Pacientes que pueden estar en el consultorio al mismo tiempo,
+  /// sumando todos los profesionales. 0 = sin límite.
+  maxConcurrentPatients Int      @default(0)
+  updatedAt             DateTime @updatedAt
+}

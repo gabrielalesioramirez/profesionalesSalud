@@ -1,0 +1,184 @@
+# Template de sitio para consultorios
+
+Molde reutilizable para consultorios de kinesiología, psicología, estética y terapias: sitio público, reserva de turnos con cupos, área de pacientes y panel de gestión.
+
+## Stack
+
+| Capa | Elección | Por qué |
+|---|---|---|
+| Framework | **Next.js 15** (App Router, Server Actions) + React 19 | Un solo proyecto para el sitio, la API y el panel; se despliega fácil (Vercel, Railway, VPS) |
+| Lenguaje | **TypeScript** estricto + **zod** | Tipado de punta a punta y validación en el servidor |
+| Base de datos | **Prisma 6** + **SQLite** en local / **PostgreSQL** en producción | Funciona sin instalar nada; para producción se cambia una línea |
+| Auth | **Auth.js v5** (Google OAuth + email/contraseña, sesión JWT) | Dos roles: `PATIENT` y `ADMIN` |
+| Estilos | **Tailwind CSS 4** con paleta en variables CSS | Se cambia la marca desde un solo archivo |
+
+## Estructura
+
+```
+src/
+  config/clinic.ts        ← ÚNICO archivo a editar por consultorio (nombre, contacto, paleta, políticas, FAQ)
+  auth.ts                 ← Auth.js: Google + credenciales, rol en la sesión
+  lib/
+    availability.ts       ← motor de disponibilidad y cupos
+    booking.ts            ← creación transaccional de turnos y política de cancelación
+    time.ts               ← fechas en la zona horaria del consultorio
+    ics.ts                ← .ics y enlace a Google Calendar
+    notifications.ts      ← punto único para email/WhatsApp (hoy registra en consola)
+    uploads.ts            ← subida de imágenes (/public/uploads)
+  actions/                ← Server Actions (reserva, perfil, auth, ABM del panel)
+  app/
+    (site)/               ← sitio público: /, /reservar, /ingresar, /registro, /mis-turnos, /mi-cuenta
+    admin/                ← panel: agenda, turnos, servicios, profesionales, horarios, coberturas, galería, lista de espera
+    api/                  ← Auth.js y descarga de .ics
+  components/             ← ui/, site/, booking/, admin/, auth/
+prisma/
+  schema.prisma           ← esquema de datos
+  seed.ts                 ← consultorio de ejemplo
+```
+
+## Roles
+
+- **Paciente (`PATIENT`)**: reserva, reprograma y cancela sus turnos; edita su perfil.
+- **Administración (`ADMIN`)**: una única cuenta de gestión del consultorio. Hace ABM de servicios, profesionales, horarios, coberturas y galería; ve la agenda separada por calendario de cada profesional y configura el límite de pacientes del local. **No puede reservar turnos.**
+- Desde *Profesionales y horarios* se carga el listado de profesionales. A cada uno se le puede dar acceso a la cuenta de administración con un email y una contraseña propios; todos los accesos tienen los mismos permisos. Al quitar el email, la cuenta vuelve a ser de paciente. Siempre queda al menos una cuenta admin.
+
+## Esquema de datos
+
+- **User**: pacientes, profesionales y admins (rol, teléfono, cobertura, nº de afiliado, notas).
+- **Professional**: perfil público (título, matrícula, especialidad, bio, foto) y cuenta de acceso opcional (`userId`).
+- **Service**: nombre, categoría, duración, **capacity** (pacientes por turno), modalidad, precio orientativo, activo.
+- **ProfessionalService**: qué servicios atiende cada profesional.
+- **AvailabilityRule**: franja semanal (día, desde, hasta, intervalo entre inicios de turno).
+- **TimeOff**: bloqueos puntuales (vacaciones, licencias, feriados, pausas).
+- **Appointment**: paciente + profesional + servicio + inicio/fin; estado `PENDING | CONFIRMED | COMPLETED | CANCELLED | NO_SHOW`.
+- **Insurance**: obras sociales, prepagas y particular, con condiciones.
+- **GalleryImage**: fotos del espacio y del equipo.
+- **WaitlistEntry**: pedidos de aviso cuando se libera un lugar.
+- **ClinicSettings**: configuración editable desde el panel; `maxConcurrentPatients` es la cantidad de pacientes que puede haber en el local al mismo tiempo (0 = sin límite).
+
+## Reglas de disponibilidad y cupos
+
+Para un profesional P, un servicio S y un día D (en hora local del consultorio):
+
+1. Se generan inicios de turno cada `slotMinutes` dentro de cada franja de P para ese día; el turno dura `S.durationMin` y debe terminar dentro de la franja.
+2. Se descartan horarios antes de *ahora + `minLeadHours`* o más allá de `windowDays`.
+3. Se descartan los que se superponen con un bloqueo de P.
+4. **Cupos:** los turnos activos de P con el mismo servicio y el mismo inicio comparten el bloque. Cupos libres = `S.capacity − ocupados`.
+5. Cualquier otro turno activo de P que se superponga (otro servicio u otro horario) bloquea el horario.
+6. **Límite del local:** se calcula el pico de pacientes presentes en el consultorio durante el turno, sumando todos los profesionales. Cupos libres = mín(cupo del servicio, límite − pico). Si llega a 0, el horario deja de ofrecerse y el paciente puede anotarse en la lista de espera. Se configura en *Panel → Configuración*.
+7. Al confirmar se repite el cálculo dentro de una transacción serializable, así no se venden más cupos de los que hay. El paciente tampoco puede tener dos turnos superpuestos.
+
+Política: el paciente cancela o reprograma online hasta `cancellationHours` antes.
+
+## Lista de espera
+
+1. Si no encuentra horario, el paciente se anota (con o sin cuenta) desde el paso “Día y horario” de `/reservar`: servicio, profesional o cualquiera, fecha preferida y comentarios.
+2. Cuando se cancela o reprograma un turno (desde *Mis turnos* o desde el panel), el sistema verifica que el horario siga libre, tanto el cupo del servicio como el límite del local, y busca los pedidos activos del mismo servicio, de ese profesional o de “cualquiera”, sin fecha o con ese mismo día. Primero van los que pidieron ese día y después los más antiguos.
+3. Avisa automáticamente por **email** y **WhatsApp** a hasta 3 personas por lugar libre, con un enlace directo a ese horario. El lugar es para quien confirme primero; si otro llegó antes, el paciente ve que sigue en la lista. Nunca se avisa dos veces el mismo horario a la misma persona.
+4. Al reservar ese servicio, los pedidos del paciente se cierran solos y queda registrado qué aviso aprovechó.
+5. En el panel: contador en el menú, alerta en la agenda cuando hay lugares liberados que nadie tomó, historial de avisos por horario con el estado de cada canal y botón **Ofrecer próximo turno** para enviar un aviso manual con el siguiente horario libre que no se le haya ofrecido.
+
+Los avisos se envían después de responder al usuario (`after` de Next.js), así que una cancelación no se demora aunque el SMTP sea lento. La lógica está en `src/lib/waitlist.ts` y los canales en `src/lib/messaging.ts`.
+
+## Puesta en marcha local
+
+Requisitos: Node 20 o superior.
+
+```powershell
+npm install
+```
+
+```powershell
+Copy-Item .env.example .env
+```
+
+```powershell
+npx auth secret
+```
+
+(o pegá en `AUTH_SECRET` cualquier cadena aleatoria larga)
+
+```powershell
+npm run db:push
+```
+
+```powershell
+npm run db:seed
+```
+
+```powershell
+npm run dev
+```
+
+Abrí http://localhost:3000.
+
+> Con npm 11 puede aparecer un aviso de *install scripts*. Este proyecto ya incluye la autorización para `prisma`, `@prisma/client`, `@prisma/engines` y `esbuild` en `package.json`.
+
+### Usuarios de prueba (seed)
+
+| Rol | Email | Contraseña |
+|---|---|---|
+| Admin (recepción) | admin@consultorio.test | admin1234 |
+| Admin (profesional Martina Ferreyra) | martina@consultorio.test | profe1234 |
+| Admin (profesional Carolina Ibáñez) | carolina@consultorio.test | profe1234 |
+| Paciente (Lucía Benítez) | paciente@consultorio.test | paciente1234 |
+
+`npm run db:reset` borra todo y vuelve a cargar los datos de ejemplo (los turnos se generan relativos a la fecha actual).
+
+## Variables de entorno
+
+| Variable | Descripción |
+|---|---|
+| `DATABASE_URL` | `file:./dev.db` en local. En producción, la URL de Postgres |
+| `AUTH_SECRET` | Secreto para firmar las sesiones (obligatorio) |
+| `AUTH_TRUST_HOST` | `true` detrás de un proxy o en local |
+| `AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET` | Credenciales de Google OAuth. Si están vacías, el botón de Google no aparece |
+
+### Avisos automáticos (email y WhatsApp)
+
+Cada canal se activa al completar sus variables. Sin configurar, los avisos igual se registran en el panel y el texto completo, con el enlace, se imprime en la consola de `npm run dev`. Sirve para probar.
+
+| Variable | Descripción |
+|---|---|
+| `APP_URL` | URL pública del sitio, usada en los enlaces de los avisos |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` | Servidor SMTP. El puerto 465 usa TLS directo; el 587, STARTTLS |
+| `EMAIL_FROM` | Remitente, por ejemplo `Espacio Raíz <turnos@tudominio.com>` |
+| `WHATSAPP_TOKEN` | Token de acceso de la app de Meta (idealmente de un usuario del sistema) |
+| `WHATSAPP_PHONE_NUMBER_ID` | ID del número emisor (WhatsApp Manager → API Setup) |
+| `WHATSAPP_TEMPLATE` | Nombre de la plantilla aprobada |
+| `WHATSAPP_TEMPLATE_LANG` | Idioma de la plantilla (por defecto `es_AR`) |
+| `WHATSAPP_API_VERSION` | Versión de Graph API (por defecto `v26.0`) |
+
+**Email con Gmail:** `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=465`, tu cuenta en `SMTP_USER` y una [contraseña de aplicación](https://myaccount.google.com/apppasswords) en `SMTP_PASS`. Para volúmenes mayores conviene un proveedor transaccional (Brevo, Mailgun, Resend, Amazon SES), que también funcionan por SMTP.
+
+**WhatsApp:** WhatsApp solo permite escribirle primero a alguien con una *plantilla* aprobada por Meta.
+
+1. Creá una app en [developers.facebook.com](https://developers.facebook.com/) con el producto WhatsApp y registrá el número del consultorio.
+2. En WhatsApp Manager → Plantillas, creá una plantilla de categoría *Utilidad*, idioma Español (ARG), con este cuerpo (las 4 variables en ese orden):
+   ```
+   Hola {{1}}, se liberó un lugar para {{2}} el {{3}}. Si te sirve, reservalo acá: {{4}}. Es para quien confirme primero.
+   ```
+3. Cuando esté aprobada, completá `WHATSAPP_TEMPLATE` con su nombre y cargá el token y el ID del número.
+
+Los teléfonos se normalizan al formato argentino de celular (`549` + área + número). Para otro país, ajustá `toWhatsAppNumber` en `src/lib/messaging.ts`.
+
+### Configurar Google OAuth
+
+1. En [Google Cloud Console](https://console.cloud.google.com/), creá un proyecto y abrí **APIs y servicios → Pantalla de consentimiento OAuth** (tipo *Externo*; completá nombre y email).
+2. **Credenciales → Crear credenciales → ID de cliente de OAuth → Aplicación web**.
+3. **Orígenes autorizados:** `http://localhost:3000` (y tu dominio en producción).
+4. **URI de redirección autorizados:** `http://localhost:3000/api/auth/callback/google` (y `https://tudominio.com/api/auth/callback/google`).
+5. Copiá el *Client ID* y el *Client secret* en `AUTH_GOOGLE_ID` y `AUTH_GOOGLE_SECRET`, y reiniciá `npm run dev`.
+
+Quien entra con Google queda como paciente; si el email ya existía, se vincula a esa cuenta (un admin que entra con Google sigue siendo admin). Para dar acceso a un profesional, cargá su email en *Panel → Profesionales y horarios → editar → Acceso a la cuenta de administración*.
+
+## Adaptar a otro consultorio
+
+1. Editá `src/config/clinic.ts`: nombre, contacto, mapa, paleta (`theme`), política de cancelación, FAQ y textos del inicio.
+2. Cargá servicios, profesionales, horarios, coberturas y fotos desde `/admin`, o adaptá `prisma/seed.ts`.
+
+## Producción
+
+- En `prisma/schema.prisma`, cambiá `provider = "postgresql"`, poné la URL de Postgres en `DATABASE_URL` y ejecutá `npx prisma db push` (o migraciones con `prisma migrate`).
+- Las fotos se guardan en `public/uploads`. En hostings sin disco persistente (Vercel), reemplazá `saveUpload` en `src/lib/uploads.ts` por S3, R2 o Vercel Blob.
+- Para enviar recordatorios por email o WhatsApp, implementá los canales en `src/lib/notifications.ts` y programá un cron que busque turnos de las próximas 24 h.

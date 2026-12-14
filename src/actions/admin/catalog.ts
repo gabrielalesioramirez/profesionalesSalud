@@ -1,0 +1,104 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { prisma } from "@/lib/db";
+import { requireAdmin } from "@/lib/session";
+import { saveUpload } from "@/lib/uploads";
+import { offerNextSlotToEntry } from "@/lib/waitlist";
+import { GALLERY_CATEGORIES, INSURANCE_KINDS, WAITLIST_STATUSES } from "@/lib/constants";
+import type { FormState } from "@/actions/auth";
+import { checkbox, zodState } from "./_shared";
+
+// ── Coberturas ─────────────────────────────────────────────────────
+const insuranceSchema = z.object({
+  id: z.string().optional(),
+  name: z.string().trim().min(2, "Nombre requerido."),
+  kind: z.enum(INSURANCE_KINDS),
+  conditions: z.string().trim().max(500).optional(),
+});
+
+export async function saveInsurance(_: FormState, formData: FormData): Promise<FormState> {
+  await requireAdmin();
+  const parsed = insuranceSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return zodState(parsed.error);
+  const { id, ...data } = parsed.data;
+  const clash = await prisma.insurance.findFirst({ where: { name: data.name, NOT: id ? { id } : undefined } });
+  if (clash) return { ok: false, message: "Ya existe una cobertura con ese nombre." };
+  const payload = { ...data, conditions: data.conditions || null, active: checkbox(formData.get("active")) };
+  if (id) await prisma.insurance.update({ where: { id }, data: payload });
+  else await prisma.insurance.create({ data: payload });
+  revalidatePath("/", "layout");
+  return { ok: true, message: id ? "Cobertura actualizada." : "Cobertura agregada." };
+}
+
+export async function deleteInsurance(formData: FormData) {
+  await requireAdmin();
+  await prisma.insurance.delete({ where: { id: String(formData.get("id")) } });
+  revalidatePath("/", "layout");
+}
+
+// ── Galería ────────────────────────────────────────────────────────
+const gallerySchema = z.object({
+  caption: z.string().trim().min(2, "Agregá una descripción."),
+  category: z.enum(GALLERY_CATEGORIES),
+  url: z.string().trim().optional(),
+  sortOrder: z.coerce.number().int().default(0),
+});
+
+export async function addGalleryImage(_: FormState, formData: FormData): Promise<FormState> {
+  await requireAdmin();
+  const parsed = gallerySchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return zodState(parsed.error);
+  let url: string | null;
+  try {
+    url = (await saveUpload(formData.get("file") as File | null)) ?? (parsed.data.url || null);
+  } catch (e) {
+    return { ok: false, message: (e as Error).message };
+  }
+  if (!url) return { ok: false, message: "Subí un archivo o pegá la URL de una imagen." };
+  await prisma.galleryImage.create({
+    data: { url, caption: parsed.data.caption, category: parsed.data.category, sortOrder: parsed.data.sortOrder },
+  });
+  revalidatePath("/", "layout");
+  return { ok: true, message: "Imagen agregada." };
+}
+
+export async function updateGalleryImage(formData: FormData) {
+  await requireAdmin();
+  const id = String(formData.get("id"));
+  const parsed = gallerySchema.omit({ url: true }).parse(Object.fromEntries(formData));
+  await prisma.galleryImage.update({ where: { id }, data: parsed });
+  revalidatePath("/", "layout");
+}
+
+export async function deleteGalleryImage(formData: FormData) {
+  await requireAdmin();
+  await prisma.galleryImage.delete({ where: { id: String(formData.get("id")) } });
+  revalidatePath("/", "layout");
+}
+
+// ── Lista de espera ────────────────────────────────────────────────
+export async function setWaitlistStatus(formData: FormData) {
+  await requireAdmin();
+  const status = z.enum(WAITLIST_STATUSES).parse(formData.get("status"));
+  await prisma.waitlistEntry.update({
+    where: { id: String(formData.get("id")) },
+    data: { status, closedAt: status === "CLOSED" ? new Date() : null },
+  });
+  revalidatePath("/admin/lista-espera");
+}
+
+/** Aviso manual: ofrece al pedido el próximo turno libre por email y WhatsApp. */
+export async function offerToWaitlistEntry(_: FormState, formData: FormData): Promise<FormState> {
+  await requireAdmin();
+  const result = await offerNextSlotToEntry(String(formData.get("id")));
+  revalidatePath("/admin", "layout");
+  return result;
+}
+
+export async function deleteWaitlistEntry(formData: FormData) {
+  await requireAdmin();
+  await prisma.waitlistEntry.delete({ where: { id: String(formData.get("id")) } });
+  revalidatePath("/admin/lista-espera");
+}

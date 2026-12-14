@@ -1,0 +1,41 @@
+import { setAppointmentStatus } from "@/actions/admin/appointments";
+import { buttonClass } from "@/components/ui/button";
+import { ConfirmSubmit } from "@/components/ui/confirm-submit";
+
+/** Botones de cambio de estado según el estado actual del turno. */
+export function StatusActions({ id, status, isPast }: { id: string; status: string; isPast: boolean }) {
+  const actions: { status: string; label: string; tone: "primary" | "secondary" | "danger" }[] = [];
+  if (status === "PENDING") actions.push({ status: "CONFIRMED", label: "Confirmar", tone: "primary" });
+  if (["PENDING", "CONFIRMED"].includes(status)) {
+    if (isPast) {
+      actions.push({ status: "COMPLETED", label: "Asistió", tone: "secondary" });
+      actions.push({ status: "NO_SHOW", label: "Ausente", tone: "secondary" });
+    }
+    actions.push({ status: "CANCELLED", label: "Cancelar", tone: "danger" });
+  }
+  if (["COMPLETED", "NO_SHOW", "CANCELLED"].includes(status)) {
+    actions.push({ status: "CONFIRMED", label: "Reabrir", tone: "secondary" });
+  }
+
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      {actions.map((a) =>
+        a.status === "CANCELLED" ? (
+          <form key={a.status} action={setAppointmentStatus}>
+            <input type="hidden" name="id" value={id} />
+            <input type="hidden" name="status" value={a.status} />
+            <ConfirmSubmit message="¿Cancelar este turno? Se liberará el cupo." variant="danger" size="sm">
+              {a.label}
+            </ConfirmSubmit>
+          </form>
+        ) : (
+          <form key={a.status} action={setAppointmentStatus}>
+            <input type="hidden" name="id" value={id} />
+            <input type="hidden" name="status" value={a.status} />
+            <button className={buttonClass(a.tone === "primary" ? "primary" : "secondary", "sm")}>{a.label}</button>
+          </form>
+        ),
+      )}
+    </div>
+  );
+}
