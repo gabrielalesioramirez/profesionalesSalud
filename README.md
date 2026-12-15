@@ -9,8 +9,9 @@ Molde reutilizable para consultorios de kinesiología, psicología, estética y 
 | Framework | **Next.js 15** (App Router, Server Actions) + React 19 | Un solo proyecto para el sitio, la API y el panel; se despliega fácil (Vercel, Railway, VPS) |
 | Lenguaje | **TypeScript** estricto + **zod** | Tipado de punta a punta y validación en el servidor |
 | Base de datos | **Prisma 6** + **SQLite** en local / **PostgreSQL** en producción | Funciona sin instalar nada; para producción se cambia una línea |
-| Auth | **Auth.js v5** (Google OAuth + email/contraseña, sesión JWT) | Dos roles: `PATIENT` y `ADMIN` |
+| Auth | **Auth.js v5** (Google OAuth + email/contraseña, sesión JWT) | Dos roles: `PATIENT` y `ADMIN`; verificación de email y recuperación de contraseña |
 | Estilos | **Tailwind CSS 4** con paleta en variables CSS | Se cambia la marca desde un solo archivo |
+| Calidad | **ESLint** (`npm run lint`) + **Vitest** (`npm test`) | Los tests usan una base SQLite propia (`prisma/test.db`) |
 
 ## Estructura
 
@@ -25,15 +26,21 @@ src/
     ics.ts                ← .ics y enlace a Google Calendar
     notifications.ts      ← punto único para email/WhatsApp (hoy registra en consola)
     uploads.ts            ← subida de imágenes (/public/uploads)
+    password.ts           ← hasheo de contraseñas (bcrypt, costo 12)
+    tokens.ts             ← tokens de un solo uso (verificar email, restablecer contraseña)
+    account-emails.ts     ← emails de verificación y de recuperación
+    session.ts            ← usuario actual y versión de sesión
   actions/                ← Server Actions (reserva, perfil, auth, ABM del panel)
   app/
-    (site)/               ← sitio público: /, /reservar, /ingresar, /registro, /mis-turnos, /mi-cuenta
+    (site)/               ← sitio público: /, /reservar, /ingresar, /registro, /mis-turnos, /mi-cuenta,
+                            /verificar, /olvide-mi-contrasena, /restablecer
     admin/                ← panel: agenda, turnos, servicios, profesionales, horarios, coberturas, galería, lista de espera
     api/                  ← Auth.js y descarga de .ics
   components/             ← ui/, site/, booking/, admin/, auth/
 prisma/
   schema.prisma           ← esquema de datos
   seed.ts                 ← consultorio de ejemplo
+tests/                    ← tests de Vitest
 ```
 
 ## Roles
@@ -42,9 +49,20 @@ prisma/
 - **Administración (`ADMIN`)**: una única cuenta de gestión del consultorio. Hace ABM de servicios, profesionales, horarios, coberturas y galería; ve la agenda separada por calendario de cada profesional y configura el límite de pacientes del local. **No puede reservar turnos.**
 - Desde *Profesionales y horarios* se carga el listado de profesionales. A cada uno se le puede dar acceso a la cuenta de administración con un email y una contraseña propios; todos los accesos tienen los mismos permisos. Al quitar el email, la cuenta vuelve a ser de paciente. Siempre queda al menos una cuenta admin.
 
+## Cuentas y seguridad
+
+- **Verificación de email**: al registrarse con email y contraseña se envía un enlace (`/verificar?token=…`) que vence a las 24 h y sirve una sola vez. Sin confirmar, el paciente puede entrar pero no reservar ni reprogramar: ve un aviso con el botón *Reenviar email* (como máximo uno por minuto). Las cuentas de Google y las creadas desde el panel quedan verificadas.
+- **Recuperar contraseña**: `/olvide-mi-contrasena` envía un enlace a `/restablecer?token=…` que vence en 1 hora y sirve una sola vez. La respuesta es siempre la misma, exista o no la cuenta. Restablecerla también confirma el email.
+- **Tokens**: en la base se guarda solo el hash SHA-256 (tabla `VerificationToken`); pedir uno nuevo anula los anteriores del mismo tipo.
+- **Sesiones**: cada usuario tiene `sessionVersion`, que viaja en el JWT. Al cambiar la contraseña o el rol se incrementa y todas las sesiones abiertas de esa cuenta quedan cerradas.
+- **Acceso al panel con un email existente**: si la cuenta tiene turnos activos como paciente, no se promueve. Si su email no está verificado (cualquiera pudo registrarla antes que el profesional), hay que cargar una contraseña nueva: la anterior se descarta y se cierran sus sesiones.
+- **Google con un email registrado sin verificar**: al entrar con Google se descarta la contraseña que tenía esa cuenta (nadie había probado ser dueño del email) y se cierran sus sesiones.
+- Las contraseñas se guardan con bcrypt (costo 12). Los emails salen por el SMTP configurado (ver *Avisos automáticos*); sin SMTP, el enlace se imprime en la consola.
+
 ## Esquema de datos
 
-- **User**: pacientes, profesionales y admins (rol, teléfono, cobertura, nº de afiliado, notas).
+- **User**: pacientes, profesionales y admins (rol, teléfono, cobertura, nº de afiliado, notas, `emailVerified`, `sessionVersion`).
+- **VerificationToken**: tokens de un solo uso (`VERIFY_EMAIL`, `RESET_PASSWORD`), guardados como hash, con vencimiento y fecha de uso.
 - **Professional**: perfil público (título, matrícula, especialidad, bio, foto) y cuenta de acceso opcional (`userId`).
 - **Service**: nombre, categoría, duración, **capacity** (pacientes por turno), modalidad, precio orientativo, activo.
 - **ProfessionalService**: qué servicios atiende cada profesional.
@@ -123,7 +141,15 @@ Abrí http://localhost:3000.
 | Admin (profesional Carolina Ibáñez) | carolina@consultorio.test | profe1234 |
 | Paciente (Lucía Benítez) | paciente@consultorio.test | paciente1234 |
 
-`npm run db:reset` borra todo y vuelve a cargar los datos de ejemplo (los turnos se generan relativos a la fecha actual).
+Todas tienen el email verificado. `npm run db:reset` borra todo y vuelve a cargar los datos de ejemplo (los turnos se generan relativos a la fecha actual).
+
+### Chequeos
+
+```bash
+npm run typecheck
+npm run lint
+npm test
+```
 
 ## Variables de entorno
 
@@ -140,7 +166,7 @@ Cada canal se activa al completar sus variables. Sin configurar, los avisos igua
 
 | Variable | Descripción |
 |---|---|
-| `APP_URL` | URL pública del sitio, usada en los enlaces de los avisos |
+| `APP_URL` | URL pública del sitio, usada en los enlaces de los avisos y de los emails de verificación y recuperación |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` | Servidor SMTP. El puerto 465 usa TLS directo; el 587, STARTTLS |
 | `EMAIL_FROM` | Remitente, por ejemplo `Espacio Raíz <turnos@tudominio.com>` |
 | `WHATSAPP_TOKEN` | Token de acceso de la app de Meta (idealmente de un usuario del sistema) |
@@ -180,5 +206,6 @@ Quien entra con Google queda como paciente; si el email ya existía, se vincula 
 ## Producción
 
 - En `prisma/schema.prisma`, cambiá `provider = "postgresql"`, poné la URL de Postgres en `DATABASE_URL` y ejecutá `npx prisma db push` (o migraciones con `prisma migrate`).
+- **Cuentas existentes**: `emailVerified` arranca vacío en las cuentas que ya existían, así que sus titulares tienen que confirmar el email antes de reservar (desde *Mis turnos* → *Reenviar email*). Configurá el SMTP y `APP_URL` antes de publicar: sin ellos, nadie que se registre puede confirmar su email.
 - Las fotos se guardan en `public/uploads`. En hostings sin disco persistente (Vercel), reemplazá `saveUpload` en `src/lib/uploads.ts` por S3, R2 o Vercel Blob.
 - Para enviar recordatorios por email o WhatsApp, implementá los canales en `src/lib/notifications.ts` y programá un cron que busque turnos de las próximas 24 h.

@@ -6,8 +6,8 @@ import { LoginForm } from "@/components/auth/login-form";
 
 export const metadata = { title: "Ingresar" };
 
-export default async function LoginPage({ searchParams }: { searchParams: Promise<{ callbackUrl?: string }> }) {
-  const { callbackUrl = "/mis-turnos" } = await searchParams;
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ callbackUrl?: string; restablecida?: string }> }) {
+  const { callbackUrl = "/mis-turnos", restablecida } = await searchParams;
   const safe = callbackUrl.startsWith("/") && !callbackUrl.startsWith("//") ? callbackUrl : "/mis-turnos";
   // Se valida contra la base: una cookie de un usuario borrado no debe redirigir.
   if (await getCurrentUser()) redirect(safe);
@@ -26,7 +26,17 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         </>
       }
     >
+      {restablecida && (
+        <p role="status" className="mb-4 rounded-lg bg-primary-soft px-3 py-2 text-sm text-primary-hover">
+          Listo, ya podés ingresar con tu contraseña nueva.
+        </p>
+      )}
       <LoginForm callbackUrl={safe} />
+      <p className="mt-4 text-center text-sm">
+        <Link href="/olvide-mi-contrasena" className="text-primary hover:underline">
+          ¿Olvidaste tu contraseña?
+        </Link>
+      </p>
     </AuthCard>
   );
 }

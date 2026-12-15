@@ -2,8 +2,8 @@ import { initials } from "@/lib/format";
 
 export function Avatar({ name, src, size = 64 }: { name: string; src?: string | null; size?: number }) {
   if (src) {
-    // eslint-disable-next-line @next/next/no-img-element
     return (
+      // eslint-disable-next-line @next/next/no-img-element
       <img
         src={src}
         alt={name}

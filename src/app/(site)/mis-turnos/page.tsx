@@ -13,6 +13,7 @@ import { Card } from "@/components/ui/card";
 import { StatusBadge } from "@/components/ui/badge";
 import { Avatar } from "@/components/ui/avatar";
 import { ConfirmSubmit } from "@/components/ui/confirm-submit";
+import { ResendVerificationButton } from "@/components/auth/password-forms";
 
 export const metadata = { title: "Mis turnos" };
 export const dynamic = "force-dynamic";
@@ -48,6 +49,16 @@ export default async function MyAppointmentsPage({ searchParams }: { searchParam
           </ButtonLink>
         </div>
       </div>
+
+      {!user.emailVerified && (
+        <Card className="mb-6 flex flex-col gap-4 border-accent/30 bg-accent/8 p-5 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <p className="font-medium">Confirmá tu email para poder reservar</p>
+            <p className="mt-1 text-sm text-muted">Te mandamos un enlace a {user.email}. Si no te llegó, revisá spam o pedí otro.</p>
+          </div>
+          <ResendVerificationButton />
+        </Card>
+      )}
 
       {highlight && (
         <div role="status" className="mb-6 rounded-2xl border border-primary/30 bg-primary-soft px-5 py-4 text-primary-hover">

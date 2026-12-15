@@ -20,6 +20,10 @@ model User {
   name            String
   email           String    @unique
   passwordHash    String?
+  /// Fecha en que se confirmó el email (null = sin verificar: puede entrar pero no reservar)
+  emailVerified   DateTime?
+  /// Se incrementa al cambiar contraseña o rol: invalida los JWT emitidos antes
+  sessionVersion  Int       @default(0)
   image           String?
   /// PATIENT | ADMIN  (los profesionales con acceso al panel son ADMIN)
   role            String    @default("PATIENT")
@@ -34,6 +38,23 @@ model User {
   professional    Professional?
   appointments    Appointment[]
   waitlist        WaitlistEntry[]
+  tokens          VerificationToken[]
+}
+
+/// Tokens de un solo uso para verificar el email y restablecer la contraseña.
+/// Solo se guarda el hash SHA-256: el token en claro viaja únicamente en el enlace.
+model VerificationToken {
+  id        String    @id @default(cuid())
+  tokenHash String    @unique
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// VERIFY_EMAIL | RESET_PASSWORD
+  purpose   String
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, purpose])
 }
 
 model Professional {

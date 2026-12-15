@@ -1,9 +1,9 @@
 import NextAuth, { type NextAuthConfig } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import Google from "next-auth/providers/google";
-import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
+import { verifyPassword } from "@/lib/password";
 
 export const googleEnabled = Boolean(process.env.AUTH_GOOGLE_ID && process.env.AUTH_GOOGLE_SECRET);
 
@@ -19,9 +19,9 @@ const providers: NextAuthConfig["providers"] = [
       const parsed = credentialsSchema.safeParse(raw);
       if (!parsed.success) return null;
       const user = await prisma.user.findUnique({ where: { email: parsed.data.email } });
-      if (!user?.passwordHash) return null;
-      const ok = await bcrypt.compare(parsed.data.password, user.passwordHash);
-      if (!ok) return null;
+      // Se compara siempre (aunque no exista la cuenta) para no revelar emails por el tiempo de respuesta.
+      const ok = await verifyPassword(parsed.data.password, user?.passwordHash);
+      if (!user || !ok) return null;
       return { id: user.id, name: user.name, email: user.email, image: user.image };
     },
   }),
@@ -36,14 +36,30 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   callbacks: {
     async signIn({ user, account }) {
       // Con Google, se crea (o vincula por email) la cuenta local como paciente.
+      // Google ya verificó el email, así que la cuenta queda verificada.
       if (account?.provider === "google") {
         if (!user.email) return false;
         const email = user.email.toLowerCase();
-        await prisma.user.upsert({
-          where: { email },
-          update: { image: user.image ?? undefined },
-          create: { email, name: user.name ?? email.split("@")[0]!, image: user.image, role: "PATIENT" },
-        });
+        const existing = await prisma.user.findUnique({ where: { email } });
+        if (!existing) {
+          await prisma.user.create({
+            data: { email, name: user.name ?? email.split("@")[0]!, image: user.image, role: "PATIENT", emailVerified: new Date() },
+          });
+        } else if (!existing.emailVerified) {
+          // Cuenta creada con contraseña por alguien que nunca probó ser dueño del email:
+          // se descarta esa contraseña y se cierran sus sesiones antes de vincularla.
+          await prisma.user.update({
+            where: { id: existing.id },
+            data: {
+              emailVerified: new Date(),
+              passwordHash: null,
+              sessionVersion: { increment: 1 },
+              image: user.image ?? undefined,
+            },
+          });
+        } else {
+          await prisma.user.update({ where: { id: existing.id }, data: { image: user.image ?? undefined } });
+        }
       }
       return true;
     },
@@ -54,6 +70,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           token.uid = dbUser.id;
           token.role = dbUser.role;
           token.name = dbUser.name;
+          token.sv = dbUser.sessionVersion;
         }
       }
       return token;
@@ -62,6 +79,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       if (session.user) {
         session.user.id = (token.uid as string) ?? "";
         session.user.role = (token.role as string) ?? "PATIENT";
+        session.user.sessionVersion = typeof token.sv === "number" ? token.sv : -1;
       }
       return session;
     },

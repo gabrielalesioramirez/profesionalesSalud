@@ -1,10 +1,15 @@
 "use server";
 
 import { AuthError } from "next-auth";
-import bcrypt from "bcryptjs";
+import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { z } from "zod";
 import { signIn, signOut } from "@/auth";
 import { prisma } from "@/lib/db";
+import { hashPassword } from "@/lib/password";
+import { getCurrentUser, revokeSessions } from "@/lib/session";
+import { consumeToken } from "@/lib/tokens";
+import { sendPasswordResetEmail, sendVerificationEmail } from "@/lib/account-emails";
 
 export type FormState = { ok?: boolean; message?: string; errors?: Record<string, string> } | null;
 
@@ -61,9 +66,11 @@ export async function register(_: FormState, formData: FormData): Promise<FormSt
         : "Ese email ya está registrado con Google. Ingresá con Google.",
     };
   }
-  await prisma.user.create({
-    data: { name, email, phone, passwordHash: await bcrypt.hash(password, 10), role: "PATIENT" },
+  const user = await prisma.user.create({
+    data: { name, email, phone, passwordHash: await hashPassword(password), role: "PATIENT" },
   });
+  // Puede entrar enseguida, pero para reservar tiene que confirmar el email.
+  after(() => sendVerificationEmail(user));
   try {
     await signIn("credentials", { email, password, redirectTo: safeCallback(formData.get("callbackUrl")) });
   } catch (error) {
@@ -71,4 +78,66 @@ export async function register(_: FormState, formData: FormData): Promise<FormSt
     throw error;
   }
   return null;
+}
+
+// ── Verificación de email ──────────────────────────────────────────
+
+export async function resendVerification(_: FormState): Promise<FormState> {
+  const user = await getCurrentUser();
+  if (!user) return { ok: false, message: "Tu sesión expiró. Ingresá nuevamente." };
+  if (user.emailVerified) return { ok: true, message: "Tu email ya está confirmado." };
+  const sent = await sendVerificationEmail(user);
+  if (!sent) return { ok: false, message: "Ya te enviamos un email hace instantes. Esperá un minuto antes de pedir otro." };
+  return { ok: true, message: `Te enviamos un email a ${user.email}. Revisá también la carpeta de spam.` };
+}
+
+// ── Recuperar contraseña ───────────────────────────────────────────
+
+const forgotSchema = z.object({ email: z.string().trim().toLowerCase().email("Email inválido.") });
+
+/** La respuesta es siempre la misma, exista o no la cuenta, para no revelar qué emails están registrados. */
+export async function requestPasswordReset(_: FormState, formData: FormData): Promise<FormState> {
+  const parsed = forgotSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { ok: false, message: "Ingresá un email válido.", errors: { email: "Email inválido." } };
+  const { email } = parsed.data;
+  // El envío corre después de responder: así el tiempo de respuesta tampoco delata la cuenta.
+  after(async () => {
+    const user = await prisma.user.findUnique({ where: { email } });
+    if (user) await sendPasswordResetEmail(user);
+  });
+  return {
+    ok: true,
+    message: `Si ${email} tiene una cuenta, te llegará un email con un enlace para elegir una contraseña nueva. Vence en 1 hora.`,
+  };
+}
+
+const resetSchema = z
+  .object({
+    token: z.string().min(1),
+    password: z.string().min(8, "La contraseña debe tener al menos 8 caracteres."),
+    confirm: z.string(),
+  })
+  .refine((d) => d.password === d.confirm, { path: ["confirm"], message: "Las contraseñas no coinciden." });
+
+export async function resetPassword(_: FormState, formData: FormData): Promise<FormState> {
+  const parsed = resetSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) {
+    const errors: Record<string, string> = {};
+    for (const issue of parsed.error.issues) errors[String(issue.path[0])] ??= issue.message;
+    return { ok: false, message: "Revisá los datos marcados.", errors };
+  }
+  const userId = await consumeToken(parsed.data.token, "RESET_PASSWORD");
+  if (!userId) return { ok: false, message: "El enlace venció o ya se usó. Pedí uno nuevo." };
+  const user = await prisma.user.findUnique({ where: { id: userId } });
+  if (!user) return { ok: false, message: "El enlace venció o ya se usó. Pedí uno nuevo." };
+  await prisma.user.update({
+    where: { id: userId },
+    data: {
+      passwordHash: await hashPassword(parsed.data.password),
+      // Abrir el enlace prueba que es dueño del email.
+      emailVerified: user.emailVerified ?? new Date(),
+      ...revokeSessions,
+    },
+  });
+  redirect("/ingresar?restablecida=1");
 }

@@ -31,6 +31,9 @@ export async function bookAppointment(_: FormState, formData: FormData): Promise
   if (isAdmin(user.role)) {
     return { ok: false, message: "Las cuentas de administración no pueden reservar turnos." };
   }
+  if (!user.emailVerified) {
+    return { ok: false, message: "Confirmá tu email para poder reservar. Te mandamos un enlace al registrarte." };
+  }
 
   const parsed = bookingSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) {

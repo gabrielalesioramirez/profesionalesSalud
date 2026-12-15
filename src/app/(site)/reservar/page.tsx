@@ -25,6 +25,7 @@ import { Card } from "@/components/ui/card";
 import { ConfirmForm } from "@/components/booking/confirm-form";
 import { WaitlistForm } from "@/components/booking/waitlist-form";
 import { ServiceInfo } from "@/components/booking/service-info";
+import { ResendVerificationButton } from "@/components/auth/password-forms";
 
 export const metadata = { title: "Reservar turno" };
 export const dynamic = "force-dynamic";
@@ -574,6 +575,15 @@ async function ConfirmStep({
               cuenta de paciente.
             </p>
             <ButtonLink href="/admin" variant="secondary">Volver al panel</ButtonLink>
+          </Card>
+        ) : user && !user.emailVerified ? (
+          <Card className="space-y-3 p-7">
+            <h2 className="text-2xl">Confirmá tu email para reservar</h2>
+            <p className="text-muted">
+              Te enviamos un enlace a <span className="text-ink">{user.email}</span>. Abrilo y volvé a esta página: el
+              horario elegido no se guarda hasta que confirmes el turno.
+            </p>
+            <ResendVerificationButton />
           </Card>
         ) : user ? (
           <>

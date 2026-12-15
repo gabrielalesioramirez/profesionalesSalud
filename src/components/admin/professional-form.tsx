@@ -97,7 +97,7 @@ export function ProfessionalForm({
         <Field label="Email de acceso" error={e.loginEmail}>
           <Input name="loginEmail" type="email" defaultValue={professional?.user?.email ?? ""} autoComplete="off" />
         </Field>
-        <Field label="Contraseña" error={e.loginPassword} hint={professional?.user ? "Dejar vacío para no cambiarla." : "Obligatoria si la cuenta es nueva."}>
+        <Field label="Contraseña" error={e.loginPassword} hint={professional?.user ? "Dejar vacío para no cambiarla. Al cambiarla se cierran sus sesiones." : "Obligatoria si la cuenta es nueva o si el email existe sin verificar."}>
           <Input name="loginPassword" type="password" autoComplete="new-password" />
         </Field>
       </fieldset>

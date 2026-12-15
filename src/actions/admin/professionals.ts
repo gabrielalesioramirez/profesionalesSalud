@@ -2,10 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
-import { requireAdmin } from "@/lib/session";
+import { hashPassword } from "@/lib/password";
+import { requireAdmin, revokeSessions } from "@/lib/session";
+import { ACTIVE_WAITLIST } from "@/lib/waitlist";
 import { saveUpload } from "@/lib/uploads";
 import type { FormState } from "@/actions/auth";
 import { checkbox, zodState } from "./_shared";
@@ -35,11 +36,59 @@ const schema = z.object({
  * Quita el acceso al panel de una cuenta (vuelve a ser paciente).
  * Nunca deja al consultorio sin administradores ni deja afuera a quien está operando.
  */
-async function revokeAccess(userId: string, currentUserId: string) {
+async function checkRevoke(userId: string, currentUserId: string) {
   if (userId === currentUserId) return "No podés quitarte el acceso a vos mismo.";
   const admins = await prisma.user.count({ where: { role: "ADMIN" } });
   if (admins <= 1) return "Debe quedar al menos una cuenta con acceso al panel.";
-  await prisma.user.update({ where: { id: userId }, data: { role: "PATIENT" } });
+  return null;
+}
+
+async function revokeAccess(userId: string, currentUserId: string) {
+  const error = await checkRevoke(userId, currentUserId);
+  if (error) return error;
+  await prisma.user.update({ where: { id: userId }, data: { role: "PATIENT", ...revokeSessions } });
+  return null;
+}
+
+type ExistingUser = { id: string; role: string; emailVerified: Date | null };
+
+/**
+ * Da acceso al panel a una cuenta que ya existe.
+ * - Si tiene turnos activos como paciente, no se promueve (un ADMIN no puede tener reservas).
+ * - Si el email no está verificado, cualquiera pudo haberla registrado antes que el profesional:
+ *   se exige una contraseña nueva, se reemplaza la anterior y se cierran sus sesiones.
+ * Devuelve un FormState de error o null si se pudo.
+ */
+async function grantAccessToExisting(existing: ExistingUser, loginPassword: string | undefined): Promise<FormState> {
+  const activeAppointments = await prisma.appointment.count({
+    where: { patientId: existing.id, status: { in: ["PENDING", "CONFIRMED"] }, start: { gt: new Date() } },
+  });
+  if (activeAppointments > 0) {
+    const msg = `Esa cuenta tiene ${activeAppointments} turno(s) activo(s) como paciente. Cancelalos o usá otro email para el acceso al panel.`;
+    return { ok: false, message: msg, errors: { loginEmail: "Tiene turnos como paciente." } };
+  }
+  if (!existing.emailVerified && !loginPassword) {
+    const msg = "Esa cuenta existe pero su email no está verificado. Definí una contraseña nueva: la anterior se descarta.";
+    return { ok: false, message: msg, errors: { loginPassword: "Requerida para esta cuenta." } };
+  }
+  await prisma.$transaction([
+    prisma.user.update({
+      where: { id: existing.id },
+      data: {
+        role: "ADMIN",
+        // La cuenta queda bajo una contraseña que eligió el consultorio: se la da por verificada.
+        emailVerified: existing.emailVerified ?? new Date(),
+        ...(loginPassword ? { passwordHash: await hashPassword(loginPassword) } : {}),
+        // Cambió el rol o la contraseña: se cierran las sesiones abiertas.
+        ...(existing.role !== "ADMIN" || loginPassword ? revokeSessions : {}),
+      },
+    }),
+    // Un ADMIN no reserva: se cierran sus pedidos en lista de espera.
+    prisma.waitlistEntry.updateMany({
+      where: { userId: existing.id, status: { in: [...ACTIVE_WAITLIST] } },
+      data: { status: "CLOSED", closedAt: new Date() },
+    }),
+  ]);
   return null;
 }
 
@@ -62,27 +111,46 @@ export async function saveProfessional(_: FormState, formData: FormData): Promis
   const previous = id ? await prisma.professional.findUnique({ where: { id }, select: { userId: true } }) : null;
 
   // Cuenta de acceso al panel (opcional). Quien tenga acceso es ADMIN y no puede reservar turnos.
+  const existing = loginEmail
+    ? await prisma.user.findUnique({ where: { email: loginEmail }, include: { professional: true } })
+    : null;
+  if (existing?.professional && existing.professional.id !== id) {
+    return { ok: false, message: "Ese email ya está vinculado a otro profesional.", errors: { loginEmail: "En uso." } };
+  }
+  // Si se cambia o quita la cuenta vinculada, se valida antes de escribir nada.
+  const nextUserId = loginEmail ? (existing?.id ?? "nueva") : id ? null : undefined;
+  if (previous?.userId && nextUserId !== undefined && previous.userId !== nextUserId) {
+    const error = await checkRevoke(previous.userId, me.id);
+    if (error) return { ok: false, message: error, errors: { loginEmail: error } };
+  }
+
   let userId: string | null | undefined = undefined;
   if (loginEmail) {
-    const existing = await prisma.user.findUnique({ where: { email: loginEmail }, include: { professional: true } });
-    if (existing?.professional && existing.professional.id !== id) {
-      return { ok: false, message: "Ese email ya está vinculado a otro profesional.", errors: { loginEmail: "En uso." } };
-    }
-    if (existing) {
-      await prisma.user.update({
-        where: { id: existing.id },
-        data: {
-          role: "ADMIN",
-          ...(loginPassword ? { passwordHash: await bcrypt.hash(loginPassword, 10) } : {}),
-        },
-      });
+    if (existing && existing.id === previous?.userId) {
+      // Misma cuenta ya vinculada: solo se cambia la contraseña si se cargó una.
+      if (loginPassword) {
+        await prisma.user.update({
+          where: { id: existing.id },
+          data: { passwordHash: await hashPassword(loginPassword), ...revokeSessions },
+        });
+      }
+      userId = existing.id;
+    } else if (existing) {
+      const error = await grantAccessToExisting(existing, loginPassword);
+      if (error) return error;
       userId = existing.id;
     } else {
       if (!loginPassword) {
         return { ok: false, message: "Definí una contraseña inicial para la nueva cuenta.", errors: { loginPassword: "Requerida." } };
       }
       const created = await prisma.user.create({
-        data: { email: loginEmail, name: data.name, role: "ADMIN", passwordHash: await bcrypt.hash(loginPassword, 10) },
+        data: {
+          email: loginEmail,
+          name: data.name,
+          role: "ADMIN",
+          passwordHash: await hashPassword(loginPassword),
+          emailVerified: new Date(), // creada desde el panel
+        },
       });
       userId = created.id;
     }

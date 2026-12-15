@@ -6,15 +6,22 @@ import { prisma } from "@/lib/db";
 /**
  * Devuelve el usuario actual leído de la base (el rol en la base es la
  * fuente de verdad, no el que quedó guardado en la cookie).
+ * Si la versión de sesión del JWT no coincide con la de la base (cambió la
+ * contraseña o el rol), la sesión se considera cerrada.
  */
 export async function getCurrentUser() {
   const session = await auth();
   if (!session?.user?.id) return null;
-  return prisma.user.findUnique({
+  const user = await prisma.user.findUnique({
     where: { id: session.user.id },
     include: { professional: true, insurance: true },
   });
+  if (!user || user.sessionVersion !== session.user.sessionVersion) return null;
+  return user;
 }
+
+/** Fragmento de `data` para Prisma que cierra todas las sesiones abiertas de una cuenta. */
+export const revokeSessions = { sessionVersion: { increment: 1 } } as const;
 
 export type CurrentUser = NonNullable<Awaited<ReturnType<typeof getCurrentUser>>>;
 

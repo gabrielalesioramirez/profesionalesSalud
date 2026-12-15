@@ -4,7 +4,7 @@
  * (o `npm run db:reset` para borrar todo y volver a sembrar).
  */
 import { PrismaClient } from "@prisma/client";
-import bcrypt from "bcryptjs";
+import { hashPassword } from "../src/lib/password";
 import { addDays, addMinutes, todayKey, weekdayOf, zonedDate } from "../src/lib/time";
 
 const prisma = new PrismaClient();
@@ -32,6 +32,7 @@ async function main() {
   await prisma.professionalService.deleteMany();
   await prisma.professional.deleteMany();
   await prisma.service.deleteMany();
+  await prisma.verificationToken.deleteMany();
   await prisma.user.deleteMany();
   await prisma.insurance.deleteMany();
   await prisma.galleryImage.deleteMany();
@@ -83,15 +84,19 @@ async function main() {
   );
 
   // ── Usuarios ──────────────────────────────────────────────────
-  const hash = (p: string) => bcrypt.hash(p, 10);
+  // Cada contraseña se hashea una sola vez (bcrypt con costo 12 tarda). Todas las cuentas de ejemplo quedan verificadas.
+  const [adminHash, profeHash, pacienteHash] = await Promise.all(
+    ["admin1234", "profe1234", "paciente1234"].map((p) => hashPassword(p)),
+  );
+  const verified = new Date();
   const admin = await prisma.user.create({
-    data: { name: "Recepción Espacio Raíz", email: "admin@consultorio.test", role: "ADMIN", passwordHash: await hash("admin1234"), phone: "+54 351 555-0142" },
+    data: { name: "Recepción Espacio Raíz", email: "admin@consultorio.test", role: "ADMIN", passwordHash: adminHash, emailVerified: verified, phone: "+54 351 555-0142" },
   });
   const martinaUser = await prisma.user.create({
-    data: { name: "Martina Ferreyra", email: "martina@consultorio.test", role: "ADMIN", passwordHash: await hash("profe1234") },
+    data: { name: "Martina Ferreyra", email: "martina@consultorio.test", role: "ADMIN", passwordHash: profeHash, emailVerified: verified },
   });
   const carolinaUser = await prisma.user.create({
-    data: { name: "Carolina Ibáñez", email: "carolina@consultorio.test", role: "ADMIN", passwordHash: await hash("profe1234") },
+    data: { name: "Carolina Ibáñez", email: "carolina@consultorio.test", role: "ADMIN", passwordHash: profeHash, emailVerified: verified },
   });
 
   const patientsData = [
@@ -111,7 +116,8 @@ async function main() {
           email: p.email,
           phone: p.phone,
           role: "PATIENT",
-          passwordHash: await hash("paciente1234"),
+          passwordHash: pacienteHash,
+          emailVerified: verified,
           insuranceId: insurances[p.insurance]!.id,
           insuranceNumber: p.number,
         },
