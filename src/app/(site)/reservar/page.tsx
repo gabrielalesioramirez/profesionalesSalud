@@ -26,6 +26,7 @@ import { ConfirmForm } from "@/components/booking/confirm-form";
 import { WaitlistForm } from "@/components/booking/waitlist-form";
 import { ServiceInfo } from "@/components/booking/service-info";
 import { ResendVerificationButton } from "@/components/auth/password-forms";
+import { captchaSiteKey } from "@/lib/captcha";
 
 export const metadata = { title: "Reservar turno" };
 export const dynamic = "force-dynamic";
@@ -461,6 +462,7 @@ async function SlotStep({
           preferredDate={selected}
           openByDefault={slots.length === 0}
           defaults={{ name: user?.name ?? "", email: user?.email ?? "", phone: user?.phone ?? "" }}
+          captchaSiteKey={user ? null : captchaSiteKey}
         />
       )}
     </div>

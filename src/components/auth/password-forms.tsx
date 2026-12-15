@@ -4,8 +4,9 @@ import { useActionState } from "react";
 import { requestPasswordReset, resendVerification, resetPassword } from "@/actions/auth";
 import { Field, FormMessage, Input } from "@/components/ui/field";
 import { SubmitButton } from "@/components/ui/submit-button";
+import { Captcha } from "@/components/ui/captcha";
 
-export function ForgotPasswordForm() {
+export function ForgotPasswordForm({ captchaSiteKey }: { captchaSiteKey: string | null }) {
   const [state, action] = useActionState(requestPasswordReset, null);
   if (state?.ok) return <FormMessage state={state} />;
   return (
@@ -13,6 +14,7 @@ export function ForgotPasswordForm() {
       <Field label="Email de tu cuenta" error={state?.errors?.email}>
         <Input name="email" type="email" autoComplete="email" required />
       </Field>
+      <Captcha siteKey={captchaSiteKey} resetKey={state} />
       <FormMessage state={state} />
       <SubmitButton className="w-full" pendingText="Enviando…">
         Enviarme el enlace

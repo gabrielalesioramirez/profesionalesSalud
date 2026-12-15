@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import { joinWaitlist } from "@/actions/booking";
 import { Field, FormMessage, Input, Textarea } from "@/components/ui/field";
 import { SubmitButton } from "@/components/ui/submit-button";
+import { Captcha } from "@/components/ui/captcha";
 
 export function WaitlistForm({
   serviceId,
@@ -11,12 +12,15 @@ export function WaitlistForm({
   preferredDate,
   defaults,
   openByDefault = false,
+  captchaSiteKey = null,
 }: {
   serviceId: string;
   professionalId?: string;
   preferredDate?: string;
   defaults: { name: string; email: string; phone: string };
   openByDefault?: boolean;
+  /** Solo para quien se anota sin cuenta. */
+  captchaSiteKey?: string | null;
 }) {
   const [open, setOpen] = useState(openByDefault);
   const [state, action] = useActionState(joinWaitlist, null);
@@ -55,6 +59,9 @@ export function WaitlistForm({
           <Field label="Disponibilidad o comentarios" className="sm:col-span-2">
             <Textarea name="notes" rows={2} placeholder="Ej.: martes o jueves después de las 17 h" />
           </Field>
+          <div className="sm:col-span-2">
+            <Captcha siteKey={captchaSiteKey} resetKey={state} />
+          </div>
           <div className="sm:col-span-2 flex items-center gap-3">
             <SubmitButton variant="secondary" pendingText="Enviando…">
               Sumarme a la lista de espera

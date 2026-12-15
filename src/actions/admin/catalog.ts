@@ -82,9 +82,13 @@ export async function deleteGalleryImage(formData: FormData) {
 export async function setWaitlistStatus(formData: FormData) {
   await requireAdmin();
   const status = z.enum(WAITLIST_STATUSES).parse(formData.get("status"));
+  const id = String(formData.get("id"));
+  const entry = await prisma.waitlistEntry.findUniqueOrThrow({ where: { id } });
+  // Reabrir un pedido que nunca confirmó su email no lo habilita para recibir avisos.
+  const next = status !== "CLOSED" && entry.confirmTokenHash ? "PENDING_CONFIRMATION" : status;
   await prisma.waitlistEntry.update({
-    where: { id: String(formData.get("id")) },
-    data: { status, closedAt: status === "CLOSED" ? new Date() : null },
+    where: { id },
+    data: { status: next, closedAt: next === "CLOSED" ? new Date() : null },
   });
   revalidatePath("/admin/lista-espera");
 }

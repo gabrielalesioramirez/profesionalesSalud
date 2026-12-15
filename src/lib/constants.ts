@@ -45,9 +45,10 @@ export const GALLERY_CATEGORY_LABEL: Record<GalleryCategory, string> = {
   TEAM: "Equipo",
 };
 
-export const WAITLIST_STATUSES = ["OPEN", "NOTIFIED", "CLOSED"] as const;
+export const WAITLIST_STATUSES = ["PENDING_CONFIRMATION", "OPEN", "NOTIFIED", "CLOSED"] as const;
 export type WaitlistStatus = (typeof WAITLIST_STATUSES)[number];
 export const WAITLIST_STATUS_LABEL: Record<WaitlistStatus, string> = {
+  PENDING_CONFIRMATION: "Sin confirmar",
   OPEN: "En espera",
   NOTIFIED: "Avisado",
   CLOSED: "Cerrada",

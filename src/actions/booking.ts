@@ -3,14 +3,18 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
+import { headers } from "next/headers";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { getCurrentUser, isAdmin } from "@/lib/session";
 import { BookingError, canPatientChange, createAppointment } from "@/lib/booking";
 import { notify } from "@/lib/notifications";
-import { closeWaitlistOnBooking, offerReleasedSlot } from "@/lib/waitlist";
+import { closeWaitlistOnBooking, newConfirmToken, offerReleasedSlot, OPEN_PER_EMAIL, WAITLIST_UNCLOSED } from "@/lib/waitlist";
 import { isDateKey, isTimeKey, zonedDate } from "@/lib/time";
 import type { FormState } from "@/actions/auth";
+import { clientIp, limit, LIMITS, tooManyMessage } from "@/lib/rate-limit";
+import { CAPTCHA_ERROR, verifyCaptcha } from "@/lib/captcha";
+import { sendWaitlistConfirmation } from "@/lib/account-emails";
 
 const bookingSchema = z.object({
   serviceId: z.string().min(1),
@@ -34,6 +38,8 @@ export async function bookAppointment(_: FormState, formData: FormData): Promise
   if (!user.emailVerified) {
     return { ok: false, message: "Confirmá tu email para poder reservar. Te mandamos un enlace al registrarte." };
   }
+  const rl = await limit(`booking:${clientIp(await headers())}:${user.id}`, LIMITS.booking);
+  if (!rl.ok) return { ok: false, message: tooManyMessage(rl.retryAfterSec) };
 
   const parsed = bookingSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) {
@@ -146,14 +152,37 @@ export async function joinWaitlist(_: FormState, formData: FormData): Promise<Fo
   }
   const user = await getCurrentUser();
   const d = parsed.data;
-  await prisma.waitlistEntry.create({
+  const ip = clientIp(await headers());
+  const rl = await limit(`waitlist:${ip}`, LIMITS.waitlist);
+  if (!rl.ok) return { ok: false, message: tooManyMessage(rl.retryAfterSec) };
+  if (!user && !(await verifyCaptcha(formData, ip))) return { ok: false, message: CAPTCHA_ERROR };
+
+  const open = await prisma.waitlistEntry.count({ where: { email: d.email, status: { in: [...WAITLIST_UNCLOSED] } } });
+  if (open >= OPEN_PER_EMAIL) {
+    return { ok: false, message: `Ya tenés ${OPEN_PER_EMAIL} pedidos abiertos en la lista de espera con ese email.` };
+  }
+
+  // Solo reciben avisos los emails confirmados: el de una cuenta verificada, o el que se confirma desde el enlace.
+  const confirmed = !!user?.emailVerified && user.email === d.email;
+  const token = confirmed ? null : newConfirmToken();
+  const entry = await prisma.waitlistEntry.create({
     data: {
       ...d,
       professionalId: d.professionalId || null,
       preferredDate: d.preferredDate && isDateKey(d.preferredDate) ? d.preferredDate : null,
       userId: user?.id ?? null,
+      status: confirmed ? "OPEN" : "PENDING_CONFIRMATION",
+      confirmTokenHash: token?.hash ?? null,
     },
+    include: { service: true },
   });
   revalidatePath("/admin/lista-espera");
+  if (token) {
+    after(() => sendWaitlistConfirmation(entry, token.raw));
+    return {
+      ok: true,
+      message: `Te mandamos un email a ${d.email}. Confirmá tu lugar desde el enlace: hasta entonces no te vamos a avisar.`,
+    };
+  }
   return { ok: true, message: "¡Listo! Te avisamos apenas se libere un lugar." };
 }

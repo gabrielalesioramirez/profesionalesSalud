@@ -1,6 +1,7 @@
 "use server";
 
-import { AuthError } from "next-auth";
+import { AuthError, CredentialsSignin } from "next-auth";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { z } from "zod";
@@ -10,6 +11,8 @@ import { hashPassword } from "@/lib/password";
 import { getCurrentUser, revokeSessions } from "@/lib/session";
 import { consumeToken } from "@/lib/tokens";
 import { sendPasswordResetEmail, sendVerificationEmail } from "@/lib/account-emails";
+import { clientIp, limit, LIMITS, tooManyMessage } from "@/lib/rate-limit";
+import { CAPTCHA_ERROR, verifyCaptcha } from "@/lib/captcha";
 
 export type FormState = { ok?: boolean; message?: string; errors?: Record<string, string> } | null;
 
@@ -27,6 +30,9 @@ export async function loginWithCredentials(_: FormState, formData: FormData): Pr
     });
     return null;
   } catch (error) {
+    if (error instanceof CredentialsSignin && error.code === "rate_limited") {
+      return { ok: false, message: "Demasiados intentos. Esperá 15 minutos o recuperá tu contraseña." };
+    }
     if (error instanceof AuthError) {
       return { ok: false, message: "Email o contraseña incorrectos." };
     }
@@ -50,6 +56,10 @@ const registerSchema = z.object({
 });
 
 export async function register(_: FormState, formData: FormData): Promise<FormState> {
+  const ip = clientIp(await headers());
+  const rl = await limit(`register:${ip}`, LIMITS.register);
+  if (!rl.ok) return { ok: false, message: tooManyMessage(rl.retryAfterSec) };
+  if (!(await verifyCaptcha(formData, ip))) return { ok: false, message: CAPTCHA_ERROR };
   const parsed = registerSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) {
     const errors: Record<string, string> = {};
@@ -86,6 +96,8 @@ export async function resendVerification(_: FormState): Promise<FormState> {
   const user = await getCurrentUser();
   if (!user) return { ok: false, message: "Tu sesión expiró. Ingresá nuevamente." };
   if (user.emailVerified) return { ok: true, message: "Tu email ya está confirmado." };
+  const rl = await limit(`resend:${clientIp(await headers())}:${user.id}`, LIMITS.resendVerification);
+  if (!rl.ok) return { ok: false, message: tooManyMessage(rl.retryAfterSec) };
   const sent = await sendVerificationEmail(user);
   if (!sent) return { ok: false, message: "Ya te enviamos un email hace instantes. Esperá un minuto antes de pedir otro." };
   return { ok: true, message: `Te enviamos un email a ${user.email}. Revisá también la carpeta de spam.` };
@@ -100,6 +112,10 @@ export async function requestPasswordReset(_: FormState, formData: FormData): Pr
   const parsed = forgotSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { ok: false, message: "Ingresá un email válido.", errors: { email: "Email inválido." } };
   const { email } = parsed.data;
+  const ip = clientIp(await headers());
+  const rl = await limit(`forgot:${ip}`, LIMITS.forgotPassword);
+  if (!rl.ok) return { ok: false, message: tooManyMessage(rl.retryAfterSec) };
+  if (!(await verifyCaptcha(formData, ip))) return { ok: false, message: CAPTCHA_ERROR };
   // El envío corre después de responder: así el tiempo de respuesta tampoco delata la cuenta.
   after(async () => {
     const user = await prisma.user.findUnique({ where: { email } });

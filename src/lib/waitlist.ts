@@ -1,10 +1,12 @@
 import "server-only";
+import { randomBytes } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { clinicConfig } from "@/config/clinic";
 import { prisma } from "@/lib/db";
 import { getSlotsByDay, getSlotsForDay } from "@/lib/availability";
 import { appUrl, brand, escapeHtml, sendEmail, sendWhatsAppTemplate } from "@/lib/messaging";
 import { addDays, formatDateTime, toDateKey, toTimeKey, todayKey } from "@/lib/time";
+import { hashToken } from "@/lib/tokens";
 
 /**
  * ─── Lista de espera ────────────────────────────────────────────
@@ -21,9 +23,31 @@ import { addDays, formatDateTime, toDateKey, toTimeKey, todayKey } from "@/lib/t
  *    quien confirme primero; los demás siguen en la lista.
  * 4. Nunca se avisa dos veces el mismo horario al mismo pedido.
  * 5. Cuando el paciente reserva ese servicio, sus pedidos se cierran solos.
+ *
+ * Los pedidos con email sin confirmar quedan en PENDING_CONFIRMATION y no
+ * reciben avisos hasta que se abre el enlace de confirmación.
  */
 
+/** Pedidos que pueden recibir avisos. */
 export const ACTIVE_WAITLIST = ["OPEN", "NOTIFIED"];
+/** Pedidos abiertos (cuentan para el máximo por email y se cierran al reservar). */
+export const WAITLIST_UNCLOSED = ["PENDING_CONFIRMATION", "OPEN", "NOTIFIED"] as const;
+export const OPEN_PER_EMAIL = 3;
+
+export function newConfirmToken() {
+  const raw = randomBytes(32).toString("base64url");
+  return { raw, hash: hashToken(raw) };
+}
+
+/** Confirma el email de un pedido desde el enlace. Sirve una sola vez. */
+export async function confirmWaitlistEntry(raw: string | undefined) {
+  if (!raw || raw.length > 200) return false;
+  const { count } = await prisma.waitlistEntry.updateMany({
+    where: { confirmTokenHash: hashToken(raw), status: "PENDING_CONFIRMATION" },
+    data: { status: "OPEN", confirmTokenHash: null },
+  });
+  return count === 1;
+}
 const NOTIFY_PER_SPOT = 3;
 
 type Slot = { serviceId: string; professionalId: string; start: Date };
@@ -73,7 +97,8 @@ function composeMessages(o: { name: string; service: string; professional: strin
 async function sendOffer(entryId: string, slot: Slot, trigger: "RELEASE" | "MANUAL") {
   const entry = await prisma.waitlistEntry.findUnique({ where: { id: entryId }, include: { service: true } });
   const professional = await prisma.professional.findUnique({ where: { id: slot.professionalId } });
-  if (!entry || !professional) return null;
+  // Nunca se avisa a un email sin confirmar ni a un pedido cerrado.
+  if (!entry || !professional || !ACTIVE_WAITLIST.includes(entry.status)) return null;
 
   let offer;
   try {
@@ -168,6 +193,9 @@ export async function offerReleasedSlot(slot: Slot): Promise<number> {
 export async function offerNextSlotToEntry(entryId: string): Promise<{ ok: boolean; message: string }> {
   const entry = await prisma.waitlistEntry.findUnique({ where: { id: entryId }, include: { service: true } });
   if (!entry) return { ok: false, message: "El pedido no existe." };
+  if (entry.status === "PENDING_CONFIRMATION") {
+    return { ok: false, message: "Ese pedido todavía no confirmó su email: no se le pueden mandar avisos." };
+  }
 
   const pros = entry.professionalId
     ? [entry.professionalId]
@@ -223,7 +251,7 @@ export async function closeWaitlistOnBooking(o: {
 }) {
   const entries = await prisma.waitlistEntry.findMany({
     where: {
-      status: { in: ACTIVE_WAITLIST },
+      status: { in: [...WAITLIST_UNCLOSED] },
       serviceId: o.serviceId,
       OR: [{ userId: o.userId }, { email: o.email.toLowerCase() }],
     },

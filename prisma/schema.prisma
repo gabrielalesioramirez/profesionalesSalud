@@ -201,8 +201,10 @@ model WaitlistEntry {
   /// "YYYY-MM-DD" deseado (opcional)
   preferredDate  String?
   notes          String?
-  /// OPEN (esperando) | NOTIFIED (avisado, sigue esperando) | CLOSED
+  /// PENDING_CONFIRMATION (falta confirmar el email, no recibe avisos) | OPEN (esperando) | NOTIFIED (avisado, sigue esperando) | CLOSED
   status         String        @default("OPEN")
+  /// Hash SHA-256 del enlace de confirmación; null = email confirmado
+  confirmTokenHash String?     @unique
   notifiedAt     DateTime?
   closedAt       DateTime?
   createdAt      DateTime      @default(now())
@@ -239,4 +241,11 @@ model ClinicSettings {
   /// sumando todos los profesionales. 0 = sin límite.
   maxConcurrentPatients Int      @default(0)
   updatedAt             DateTime @updatedAt
+}
+
+/// Contadores del rate limit (ventana fija por clave).
+model RateLimit {
+  key     String   @id
+  count   Int
+  resetAt DateTime
 }

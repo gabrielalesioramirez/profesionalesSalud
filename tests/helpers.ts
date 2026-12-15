@@ -10,6 +10,7 @@ export async function resetDb() {
   await prisma.professional.deleteMany();
   await prisma.service.deleteMany();
   await prisma.verificationToken.deleteMany();
+  await prisma.rateLimit.deleteMany();
   await prisma.user.deleteMany();
 }
 
@@ -27,6 +28,7 @@ export function mockNext() {
     },
   }));
   vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
+  vi.mock("next/headers", () => ({ headers: async () => new Headers({ "x-forwarded-for": "203.0.113.7" }) }));
 }
 
 export function form(data: Record<string, string>) {

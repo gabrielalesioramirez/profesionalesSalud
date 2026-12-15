@@ -4,8 +4,9 @@ import { useActionState } from "react";
 import { register } from "@/actions/auth";
 import { Field, FormMessage, Input } from "@/components/ui/field";
 import { SubmitButton } from "@/components/ui/submit-button";
+import { Captcha } from "@/components/ui/captcha";
 
-export function RegisterForm({ callbackUrl }: { callbackUrl: string }) {
+export function RegisterForm({ callbackUrl, captchaSiteKey }: { callbackUrl: string; captchaSiteKey: string | null }) {
   const [state, action] = useActionState(register, null);
   const e = state?.errors ?? {};
   return (
@@ -23,6 +24,7 @@ export function RegisterForm({ callbackUrl }: { callbackUrl: string }) {
       <Field label="Contraseña" error={e.password} hint="Mínimo 8 caracteres.">
         <Input name="password" type="password" autoComplete="new-password" minLength={8} required />
       </Field>
+      <Captcha siteKey={captchaSiteKey} resetKey={state} />
       <FormMessage state={state} />
       <SubmitButton className="w-full" pendingText="Creando cuenta…">
         Crear cuenta

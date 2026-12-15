@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Card } from "@/components/ui/card";
 import { ForgotPasswordForm } from "@/components/auth/password-forms";
+import { captchaSiteKey } from "@/lib/captcha";
 
 export const metadata = { title: "Recuperar contraseña" };
 
@@ -12,7 +13,7 @@ export default function ForgotPasswordPage() {
         <p className="mb-7 mt-2 text-[15px] text-muted">
           Ingresá el email con el que te registraste y te mandamos un enlace para elegir una contraseña nueva.
         </p>
-        <ForgotPasswordForm />
+        <ForgotPasswordForm captchaSiteKey={captchaSiteKey} />
         <p className="mt-6 text-center text-sm text-muted">
           <Link href="/ingresar" className="font-medium text-primary hover:underline">← Volver a ingresar</Link>
         </p>

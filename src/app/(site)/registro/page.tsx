@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/session";
 import { AuthCard } from "@/components/auth/auth-card";
 import { RegisterForm } from "@/components/auth/register-form";
+import { captchaSiteKey } from "@/lib/captcha";
 
 export const metadata = { title: "Crear cuenta" };
 
@@ -26,7 +27,7 @@ export default async function RegisterPage({ searchParams }: { searchParams: Pro
         </>
       }
     >
-      <RegisterForm callbackUrl={safe} />
+      <RegisterForm callbackUrl={safe} captchaSiteKey={captchaSiteKey} />
     </AuthCard>
   );
 }

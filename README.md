@@ -30,6 +30,8 @@ src/
     tokens.ts             ← tokens de un solo uso (verificar email, restablecer contraseña)
     account-emails.ts     ← emails de verificación y de recuperación
     session.ts            ← usuario actual y versión de sesión
+    rate-limit.ts         ← límites de intentos (contadores en la base)
+    captcha.ts            ← validación de Cloudflare Turnstile
   actions/                ← Server Actions (reserva, perfil, auth, ABM del panel)
   app/
     (site)/               ← sitio público: /, /reservar, /ingresar, /registro, /mis-turnos, /mi-cuenta,
@@ -57,6 +59,8 @@ tests/                    ← tests de Vitest
 - **Sesiones**: cada usuario tiene `sessionVersion`, que viaja en el JWT. Al cambiar la contraseña o el rol se incrementa y todas las sesiones abiertas de esa cuenta quedan cerradas.
 - **Acceso al panel con un email existente**: si la cuenta tiene turnos activos como paciente, no se promueve. Si su email no está verificado (cualquiera pudo registrarla antes que el profesional), hay que cargar una contraseña nueva: la anterior se descarta y se cierran sus sesiones.
 - **Google con un email registrado sin verificar**: al entrar con Google se descarta la contraseña que tenía esa cuenta (nadie había probado ser dueño del email) y se cierran sus sesiones.
+- **Rate limit** (`src/lib/rate-limit.ts`): ventana fija con contadores en la tabla `RateLimit`, así que cuenta bien aunque haya varias instancias. Límites: login 5 cada 15 min por IP + email, registro 3/h por IP, recuperar contraseña 5/h por IP, reenviar verificación 5/h, lista de espera 5/h por IP y reservas 20/h por paciente. La IP sale de `x-forwarded-for`: solo es confiable detrás de un proxy que lo reescriba (Vercel, Nginx, Cloudflare).
+- **Captcha** (Cloudflare Turnstile): en registro, recuperar contraseña y lista de espera sin cuenta. Se activa al cargar `TURNSTILE_SITE_KEY` y `TURNSTILE_SECRET_KEY` y se valida en el servidor; si Cloudflare no responde, se rechaza.
 - Las contraseñas se guardan con bcrypt (costo 12). Los emails salen por el SMTP configurado (ver *Avisos automáticos*); sin SMTP, el enlace se imprime en la consola.
 
 ## Esquema de datos
@@ -71,7 +75,8 @@ tests/                    ← tests de Vitest
 - **Appointment**: paciente + profesional + servicio + inicio/fin; estado `PENDING | CONFIRMED | COMPLETED | CANCELLED | NO_SHOW`.
 - **Insurance**: obras sociales, prepagas y particular, con condiciones.
 - **GalleryImage**: fotos del espacio y del equipo.
-- **WaitlistEntry**: pedidos de aviso cuando se libera un lugar.
+- **WaitlistEntry**: pedidos de aviso cuando se libera un lugar (`PENDING_CONFIRMATION | OPEN | NOTIFIED | CLOSED`).
+- **RateLimit**: contadores del rate limit (clave, cantidad, fin de la ventana).
 - **ClinicSettings**: configuración editable desde el panel; `maxConcurrentPatients` es la cantidad de pacientes que puede haber en el local al mismo tiempo (0 = sin límite).
 
 ## Reglas de disponibilidad y cupos
@@ -90,7 +95,7 @@ Política: el paciente cancela o reprograma online hasta `cancellationHours` ant
 
 ## Lista de espera
 
-1. Si no encuentra horario, el paciente se anota (con o sin cuenta) desde el paso “Día y horario” de `/reservar`: servicio, profesional o cualquiera, fecha preferida y comentarios.
+1. Si no encuentra horario, el paciente se anota (con o sin cuenta) desde el paso “Día y horario” de `/reservar`: servicio, profesional o cualquiera, fecha preferida y comentarios. Si el email no es el de una cuenta verificada, el pedido queda **Sin confirmar** (`PENDING_CONFIRMATION`) y le llega un email con un enlace a `/lista-espera/confirmar`; hasta que lo abre no recibe avisos. Hay un máximo de 3 pedidos abiertos por email.
 2. Cuando se cancela o reprograma un turno (desde *Mis turnos* o desde el panel), el sistema verifica que el horario siga libre, tanto el cupo del servicio como el límite del local, y busca los pedidos activos del mismo servicio, de ese profesional o de “cualquiera”, sin fecha o con ese mismo día. Primero van los que pidieron ese día y después los más antiguos.
 3. Avisa automáticamente por **email** y **WhatsApp** a hasta 3 personas por lugar libre, con un enlace directo a ese horario. El lugar es para quien confirme primero; si otro llegó antes, el paciente ve que sigue en la lista. Nunca se avisa dos veces el mismo horario a la misma persona.
 4. Al reservar ese servicio, los pedidos del paciente se cierran solos y queda registrado qué aviso aprovechó.
@@ -159,6 +164,7 @@ npm test
 | `AUTH_SECRET` | Secreto para firmar las sesiones (obligatorio) |
 | `AUTH_TRUST_HOST` | `true` detrás de un proxy o en local |
 | `AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET` | Credenciales de Google OAuth. Si están vacías, el botón de Google no aparece |
+| `TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY` | Captcha de Cloudflare Turnstile (opcional). Se crean gratis en el panel de Cloudflare → Turnstile |
 
 ### Avisos automáticos (email y WhatsApp)
 

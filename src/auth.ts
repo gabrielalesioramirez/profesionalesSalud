@@ -1,9 +1,15 @@
-import NextAuth, { type NextAuthConfig } from "next-auth";
+import NextAuth, { CredentialsSignin, type NextAuthConfig } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import Google from "next-auth/providers/google";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { verifyPassword } from "@/lib/password";
+import { clientIp, limit, LIMITS } from "@/lib/rate-limit";
+
+/** Se lanza cuando se superan los intentos de login; la acción lo traduce a un mensaje. */
+export class RateLimitedSignin extends CredentialsSignin {
+  code = "rate_limited";
+}
 
 export const googleEnabled = Boolean(process.env.AUTH_GOOGLE_ID && process.env.AUTH_GOOGLE_SECRET);
 
@@ -15,9 +21,12 @@ const credentialsSchema = z.object({
 const providers: NextAuthConfig["providers"] = [
   Credentials({
     credentials: { email: {}, password: {} },
-    async authorize(raw) {
+    async authorize(raw, request) {
       const parsed = credentialsSchema.safeParse(raw);
       if (!parsed.success) return null;
+      // Acá y no en la Server Action: el endpoint de Auth.js también se puede llamar directo.
+      const rl = await limit(`login:${clientIp(request.headers)}:${parsed.data.email}`, LIMITS.login);
+      if (!rl.ok) throw new RateLimitedSignin();
       const user = await prisma.user.findUnique({ where: { email: parsed.data.email } });
       // Se compara siempre (aunque no exista la cuenta) para no revelar emails por el tiempo de respuesta.
       const ok = await verifyPassword(parsed.data.password, user?.passwordHash);

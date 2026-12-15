@@ -24,7 +24,7 @@ export default async function WaitlistPage({ searchParams }: { searchParams: Pro
 
   const [entries, offers, professionals] = await Promise.all([
     prisma.waitlistEntry.findMany({
-      where: { status: tab === "activos" ? { in: ["OPEN", "NOTIFIED"] } : "CLOSED" },
+      where: { status: tab === "activos" ? { in: ["PENDING_CONFIRMATION", "OPEN", "NOTIFIED"] } : "CLOSED" },
       include: {
         service: true,
         professional: true,
@@ -160,7 +160,7 @@ export default async function WaitlistPage({ searchParams }: { searchParams: Pro
                   )}
                 </div>
                 <div className="flex flex-wrap items-start justify-end gap-1.5">
-                  {tab === "activos" && <OfferButton id={e.id} />}
+                  {tab === "activos" && e.status !== "PENDING_CONFIRMATION" && <OfferButton id={e.id} />}
                   <form action={setWaitlistStatus}>
                     <input type="hidden" name="id" value={e.id} />
                     <input type="hidden" name="status" value={tab === "activos" ? "CLOSED" : "OPEN"} />
