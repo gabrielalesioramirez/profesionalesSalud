@@ -17,9 +17,9 @@ export async function SiteHeader() {
 
   return (
     <header className="sticky top-0 z-30 border-b border-line/70 bg-canvas/90 backdrop-blur">
-      <div className="container-page flex h-16 items-center justify-between gap-6">
+      <div className="container-page flex h-16 items-center justify-between gap-3 sm:gap-6">
         <Link href="/" className="flex items-baseline gap-2">
-          <span className="font-serif text-xl font-medium tracking-tight">{clinicConfig.name}</span>
+          <span className="whitespace-nowrap font-serif text-xl font-medium tracking-tight">{clinicConfig.name}</span>
         </Link>
         <nav className="hidden items-center gap-6 text-sm text-muted lg:flex">
           {nav.map((item) => (
@@ -42,7 +42,7 @@ export async function SiteHeader() {
             <>
               {user ? (
                 <>
-                  <Link href="/mis-turnos" className="px-2 text-sm text-muted hover:text-ink">
+                  <Link href="/mis-turnos" className="whitespace-nowrap px-2 text-sm text-muted hover:text-ink">
                     Mis turnos
                   </Link>
                   <form action={logout} className="hidden sm:block">
@@ -50,7 +50,7 @@ export async function SiteHeader() {
                   </form>
                 </>
               ) : (
-                <Link href="/ingresar" className="px-2 text-sm text-muted hover:text-ink">
+                <Link href="/ingresar" className="whitespace-nowrap px-2 text-sm text-muted hover:text-ink">
                   Ingresar
                 </Link>
               )}

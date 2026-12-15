@@ -43,7 +43,7 @@
     @apply mx-auto w-full max-w-6xl px-5 sm:px-8;
   }
   .eyebrow {
-    @apply text-xs font-semibold uppercase tracking-[0.14em] text-accent;
+    @apply text-xs font-semibold uppercase tracking-[0.14em] text-primary;
   }
   .input {
     @apply block w-full rounded-lg border border-line bg-surface px-3 py-2.5 text-[15px] text-ink placeholder:text-muted/70 transition-colors focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary-soft disabled:opacity-60;
@@ -52,4 +52,25 @@
 
 details > summary::-webkit-details-marker {
   display: none;
+}
+
+/* Aparición suave al hacer scroll. Solo CSS: donde no hay soporte, el contenido se ve igual. */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .reveal {
+      animation: reveal-up linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 55%;
+    }
+  }
+}
+@keyframes reveal-up {
+  from {
+    opacity: 0;
+    transform: translateY(28px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }

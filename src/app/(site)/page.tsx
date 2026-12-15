@@ -1,23 +1,26 @@
 import Link from "next/link";
 import { clinicConfig } from "@/config/clinic";
 import { prisma } from "@/lib/db";
-import { formatDuration, formatPrice, whatsappLink } from "@/lib/format";
+import { formatDuration, formatPrice, initials, whatsappLink } from "@/lib/format";
 import { MODALITY_LABEL, groupFormatLabel, type Modality } from "@/lib/constants";
 import { ButtonLink } from "@/components/ui/button";
-import { Avatar } from "@/components/ui/avatar";
 import { CoverageSearch } from "@/components/site/coverage-search";
+import { ServiceCarousel } from "@/components/site/service-carousel";
+import { ExpandableText } from "@/components/site/expandable-text";
 
 export const dynamic = "force-dynamic";
 
 function SectionHeading({ eyebrow, title, intro }: { eyebrow: string; title: string; intro?: string }) {
   return (
-    <div className="mb-10 max-w-2xl space-y-3">
+    <div className="reveal mb-10 max-w-2xl space-y-3">
       <p className="eyebrow">{eyebrow}</p>
       <h2 className="text-3xl leading-tight sm:text-4xl">{title}</h2>
       {intro && <p className="text-[17px] leading-relaxed text-muted">{intro}</p>}
     </div>
   );
 }
+
+const firstName = (name: string) => name.replace(/^(Lic\.|Dr\.|Dra\.)\s*/, "").split(" ")[0];
 
 export default async function HomePage() {
   const [services, professionals, insurances, gallery] = await Promise.all([
@@ -33,121 +36,182 @@ export default async function HomePage() {
 
   const categories = [...new Set(services.map((s) => s.category))];
   const { hero, contact, map, booking } = clinicConfig;
+  const carouselItems = services.map((s) => ({
+    id: s.id,
+    name: s.name,
+    description: s.description,
+    category: s.category,
+    duration: formatDuration(s.durationMin),
+    modality: MODALITY_LABEL[s.modality as Modality],
+    format: groupFormatLabel(s.capacity),
+    price: s.price != null ? formatPrice(s.price) : null,
+  }));
+  const stats = [
+    { value: professionals.length, label: "profesionales" },
+    { value: services.length, label: "tratamientos" },
+    { value: insurances.length, label: "coberturas" },
+  ];
 
   return (
     <>
       {/* Hero */}
-      <section className="container-page grid items-center gap-10 py-14 sm:py-20 lg:grid-cols-[1.1fr_1fr]">
-        <div className="space-y-7">
-          <p className="eyebrow">{hero.eyebrow}</p>
-          <h1 className="text-[2.6rem] leading-[1.08] sm:text-6xl">{hero.title}</h1>
-          <p className="max-w-xl text-lg leading-relaxed text-muted">{hero.subtitle}</p>
-          <div className="flex flex-wrap gap-3">
-            <ButtonLink href="/reservar" size="lg">
-              Reservar turno
-            </ButtonLink>
-            <ButtonLink href="#servicios" variant="secondary" size="lg">
-              Ver tratamientos
-            </ButtonLink>
-          </div>
-          <ul className="flex flex-wrap gap-x-6 gap-y-2 pt-2 text-sm text-muted">
-            {hero.highlights.map((h) => (
-              <li key={h} className="flex items-center gap-2">
-                <span className="size-1.5 rounded-full bg-primary" aria-hidden />
-                {h}
-              </li>
-            ))}
-          </ul>
-        </div>
-        <div className="relative">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={hero.image}
-            alt={`Interior de ${clinicConfig.name}`}
-            className="aspect-[4/5] w-full rounded-[28px] object-cover sm:aspect-[5/5]"
+      <section className="container-page pt-6 sm:pt-8">
+        <div className="relative overflow-hidden rounded-[32px] bg-primary-hover text-white">
+          <div
+            aria-hidden
+            className="pointer-events-none absolute -left-24 -top-24 size-80 rounded-full bg-white/[0.04]"
           />
-          <div className="absolute -bottom-5 left-5 rounded-2xl border border-line bg-surface px-5 py-4 shadow-[0_8px_30px_-12px_rgba(36,34,31,0.25)]">
-            <p className="text-xs text-muted">Atención</p>
-            {contact.hours.map((h) => (
-              <p key={h.days} className="text-sm">
-                <span className="font-medium">{h.days}</span> · {h.time}
-              </p>
-            ))}
+          <div className="grid items-stretch lg:grid-cols-[1.15fr_1fr]">
+            <div className="relative space-y-7 px-7 py-12 sm:px-12 sm:py-16">
+              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-white/60">{hero.eyebrow}</p>
+              <h1 className="text-[2.5rem] leading-[1.08] sm:text-[3.4rem]">{hero.title}</h1>
+              <p className="max-w-xl text-lg leading-relaxed text-white/75">{hero.subtitle}</p>
+              <div className="flex flex-wrap gap-3">
+                <Link
+                  href="/reservar"
+                  className="inline-flex h-12 items-center rounded-full bg-surface px-7 font-medium text-primary-hover transition-colors hover:bg-white"
+                >
+                  Reservar turno
+                </Link>
+                <Link
+                  href="#servicios"
+                  className="inline-flex h-12 items-center rounded-full border border-white/30 px-7 font-medium text-white transition-colors hover:border-white hover:bg-white/10"
+                >
+                  Ver tratamientos
+                </Link>
+              </div>
+              <div className="space-y-2.5 pt-2">
+                <p className="text-sm text-white/60">¿Qué estás buscando?</p>
+                <div className="flex flex-wrap gap-2">
+                  {categories.map((c, i) => (
+                    <a
+                      key={c}
+                      href={`#tratamientos-${i + 1}`}
+                      className="rounded-full bg-white/10 px-4 py-1.5 text-sm text-white transition-colors hover:bg-white hover:text-primary-hover"
+                    >
+                      {c}
+                    </a>
+                  ))}
+                </div>
+              </div>
+            </div>
+            <div className="relative min-h-80 lg:min-h-full">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={hero.image}
+                alt={`Interior de ${clinicConfig.name}`}
+                className="absolute inset-0 h-full w-full object-cover"
+              />
+              <div className="absolute inset-0 bg-gradient-to-r from-primary-hover/40 to-transparent lg:from-primary-hover/60" aria-hidden />
+              <div className="absolute bottom-5 left-5 right-5 rounded-2xl bg-surface/95 px-5 py-4 text-ink shadow-lg backdrop-blur sm:right-auto">
+                <p className="text-xs font-semibold uppercase tracking-[0.12em] text-primary">Atención</p>
+                {contact.hours.map((h) => (
+                  <p key={h.days} className="mt-1 text-sm">
+                    <span className="font-medium">{h.days}</span> · {h.time}
+                  </p>
+                ))}
+              </div>
+            </div>
           </div>
+          <dl className="grid grid-cols-3 border-t border-white/10">
+            {stats.map((s) => (
+              <div key={s.label} className="px-5 py-5 text-center sm:px-12 sm:text-left [&+&]:border-l [&+&]:border-white/10">
+                <dt className="sr-only">{s.label}</dt>
+                <dd>
+                  <span className="font-serif text-3xl">{s.value}</span>{" "}
+                  <span className="block text-sm text-white/60 sm:inline">{s.label}</span>
+                </dd>
+              </div>
+            ))}
+          </dl>
         </div>
+        <ul className="flex flex-wrap justify-center gap-x-6 gap-y-2 py-6 text-sm text-primary">
+          {hero.highlights.map((h) => (
+            <li key={h} className="flex items-center gap-2">
+              <span className="grid size-5 place-items-center rounded-full bg-primary-soft text-[11px]" aria-hidden>
+                ✓
+              </span>
+              {h}
+            </li>
+          ))}
+        </ul>
       </section>
 
       {/* Servicios */}
-      <section id="servicios" className="scroll-mt-20 border-t border-line/70 py-20">
+      <section id="servicios" className="scroll-mt-20 py-16 sm:py-20">
         <div className="container-page">
           <SectionHeading
             eyebrow="Tratamientos"
             title="Servicios y terapias"
-            intro="Cada tratamiento indica su duración, modalidad y si es individual o en grupo reducido. Los precios son orientativos para atención particular."
+            intro="Deslizá para ver cada tratamiento o filtrá por área. Los precios son orientativos para atención particular."
           />
-          <div className="space-y-12">
-            {categories.map((cat) => (
-              <div key={cat}>
-                <h3 className="mb-4 text-xl text-muted">{cat}</h3>
-                <ul className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface">
-                  {services
-                    .filter((s) => s.category === cat)
-                    .map((s) => (
-                      <li key={s.id} className="grid gap-3 p-5 sm:grid-cols-[1fr_auto] sm:items-center sm:gap-8 sm:p-6">
-                        <div className="space-y-1.5">
-                          <p className="text-lg font-medium">{s.name}</p>
-                          <p className="max-w-2xl text-[15px] leading-relaxed text-muted">{s.description}</p>
-                          <p className="flex flex-wrap gap-x-4 gap-y-1 pt-1 text-sm text-muted">
-                            <span>{formatDuration(s.durationMin)}</span>
-                            <span>{MODALITY_LABEL[s.modality as Modality]}</span>
-                            <span>{groupFormatLabel(s.capacity)}</span>
-                            {s.price != null && <span className="text-ink">{formatPrice(s.price)}</span>}
-                          </p>
-                        </div>
-                        <ButtonLink href={`/reservar?servicio=${s.id}`} variant="secondary" size="sm">
-                          Reservar
-                        </ButtonLink>
-                      </li>
-                    ))}
-                </ul>
-              </div>
-            ))}
+          <div className="reveal">
+            <ServiceCarousel services={carouselItems} categories={categories} />
           </div>
         </div>
       </section>
 
       {/* Equipo */}
-      <section id="equipo" className="scroll-mt-20 bg-sunken/60 py-20">
+      <section id="equipo" className="scroll-mt-20 bg-sunken py-20">
         <div className="container-page">
           <SectionHeading
             eyebrow="Equipo"
             title="Profesionales que te acompañan"
             intro="Trabajamos en equipo: si tu tratamiento lo necesita, kinesiología, psicología y terapias corporales se coordinan entre sí."
           />
-          <div className="grid gap-5 md:grid-cols-2">
+          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
             {professionals.map((p) => (
-              <article key={p.id} className="flex flex-col gap-5 rounded-2xl border border-line bg-surface p-6 sm:flex-row">
-                <Avatar name={p.name} src={p.photoUrl} size={88} />
-                <div className="space-y-3">
-                  <div>
-                    <h3 className="text-xl">{p.name}</h3>
-                    <p className="text-sm text-muted">
-                      {p.title} · <span className="whitespace-nowrap">{p.license}</span>
-                    </p>
-                  </div>
-                  <p className="text-sm font-medium text-primary">{p.specialty}</p>
-                  <p className="text-[15px] leading-relaxed text-muted">{p.bio}</p>
-                  <div className="flex flex-wrap gap-1.5">
+              <article
+                key={p.id}
+                className="reveal group flex flex-col overflow-hidden rounded-3xl bg-surface shadow-[0_1px_2px_rgba(30,45,28,0.06)] transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_22px_44px_-24px_rgba(30,45,28,0.5)]"
+              >
+                <div className="relative min-h-44 bg-primary px-6 pb-14 pt-6 text-white">
+                  <span
+                    aria-hidden
+                    className="pointer-events-none absolute -right-3 -top-6 font-serif text-[7.5rem] leading-none text-white/[0.07] transition-transform duration-500 group-hover:scale-110"
+                  >
+                    {initials(p.name)}
+                  </span>
+                  <p className="relative text-xs font-semibold uppercase tracking-[0.14em] text-white/65">{p.specialty}</p>
+                  <h3 className="relative mt-2 text-2xl">{p.name}</h3>
+                  <p className="relative mt-1 text-sm text-white/70">
+                    {p.title} · <span className="whitespace-nowrap">{p.license}</span>
+                  </p>
+                </div>
+                <div className="relative -mt-10 px-6">
+                  {p.photoUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={p.photoUrl}
+                      alt={p.name}
+                      className="size-20 rounded-2xl object-cover ring-4 ring-surface"
+                    />
+                  ) : (
+                    <span
+                      aria-hidden
+                      className="grid size-20 place-items-center rounded-2xl bg-primary-soft font-serif text-2xl text-primary-hover ring-4 ring-surface"
+                    >
+                      {initials(p.name)}
+                    </span>
+                  )}
+                </div>
+                <div className="flex flex-1 flex-col px-6 pb-6 pt-4">
+                  <ExpandableText text={p.bio} />
+                  <div className="mb-auto mt-4 flex flex-wrap gap-1.5">
                     {p.services
                       .filter((ps) => ps.service.active)
                       .map((ps) => (
-                        <span key={ps.serviceId} className="rounded-full bg-sunken px-2.5 py-1 text-xs text-muted">
+                        <span key={ps.serviceId} className="rounded-full bg-primary-soft px-2.5 py-1 text-xs text-primary-hover">
                           {ps.service.name}
                         </span>
                       ))}
                   </div>
-                  <Link href={`/reservar?profesional=${p.id}`} className="inline-block text-sm font-medium text-primary hover:underline">
-                    Reservar con {p.name.replace(/^(Lic\.|Dr\.|Dra\.)\s*/, "").split(" ")[0]} →
+                  <Link
+                    href={`/reservar?profesional=${p.id}`}
+                    className="mt-6 flex items-center justify-between rounded-2xl border border-primary/20 px-4 py-3 text-sm font-medium text-primary transition-colors hover:border-primary hover:bg-primary hover:text-white"
+                  >
+                    Reservar con {firstName(p.name)}
+                    <span aria-hidden>→</span>
                   </Link>
                 </div>
               </article>
@@ -167,10 +231,15 @@ export default async function HomePage() {
             />
             <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
               {gallery.map((g, i) => (
-                <figure key={g.id} className={`group relative overflow-hidden rounded-2xl ${i === 0 ? "md:col-span-2 md:row-span-2" : ""}`}>
+                <figure key={g.id} className={`reveal group relative overflow-hidden rounded-2xl ${i === 0 ? "md:col-span-2 md:row-span-2" : ""}`}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={g.url} alt={g.caption} loading="lazy" className="h-full min-h-48 w-full object-cover" />
-                  <figcaption className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-ink/60 to-transparent px-4 pb-3 pt-10 text-sm text-white">
+                  <img
+                    src={g.url}
+                    alt={g.caption}
+                    loading="lazy"
+                    className="h-full min-h-48 w-full object-cover transition-transform duration-700 group-hover:scale-105"
+                  />
+                  <figcaption className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-primary-hover/80 to-transparent px-4 pb-3 pt-10 text-sm text-white">
                     {g.caption}
                   </figcaption>
                 </figure>
@@ -181,7 +250,7 @@ export default async function HomePage() {
       )}
 
       {/* Coberturas */}
-      <section id="coberturas" className="scroll-mt-20 border-t border-line/70 py-20">
+      <section id="coberturas" className="scroll-mt-20 bg-sunken py-20">
         <div className="container-page">
           <SectionHeading
             eyebrow="Coberturas"
@@ -193,21 +262,21 @@ export default async function HomePage() {
       </section>
 
       {/* FAQ + política */}
-      <section id="preguntas" className="scroll-mt-20 bg-sunken/60 py-20">
+      <section id="preguntas" className="scroll-mt-20 py-20">
         <div className="container-page grid gap-12 lg:grid-cols-[1fr_1.4fr]">
           <div className="space-y-6">
             <SectionHeading eyebrow="Antes de tu turno" title="Preguntas frecuentes" />
-            <div className="rounded-2xl border border-line bg-surface p-6">
+            <div className="reveal rounded-2xl bg-primary p-6 text-white [&_.text-muted]:text-white/75">
               <p className="font-medium">Política de cancelación</p>
               <p className="mt-2 text-[15px] leading-relaxed text-muted">{booking.cancellationPolicy}</p>
             </div>
           </div>
-          <div className="divide-y divide-line rounded-2xl border border-line bg-surface">
+          <div className="reveal divide-y divide-line rounded-2xl border border-line bg-surface">
             {clinicConfig.faqs.map((f) => (
               <details key={f.q} className="group px-6 py-5">
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-medium">
                   {f.q}
-                  <span className="text-xl leading-none text-muted transition-transform group-open:rotate-45" aria-hidden>
+                  <span className="grid size-7 shrink-0 place-items-center rounded-full bg-primary-soft text-lg leading-none text-primary transition-transform group-open:rotate-45 group-open:bg-primary group-open:text-white" aria-hidden>
                     +
                   </span>
                 </summary>
@@ -219,7 +288,7 @@ export default async function HomePage() {
       </section>
 
       {/* Contacto / ubicación */}
-      <section id="contacto" className="scroll-mt-20 py-20">
+      <section id="contacto" className="scroll-mt-20 bg-sunken py-20">
         <div className="container-page grid gap-10 lg:grid-cols-[1fr_1.3fr]">
           <div className="space-y-6">
             <SectionHeading eyebrow="Ubicación" title="Cómo llegar" />
