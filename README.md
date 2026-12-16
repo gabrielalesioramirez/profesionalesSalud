@@ -48,7 +48,7 @@ src/
     (site)/               ← sitio público: /, /reservar, /ingresar, /registro, /mis-turnos, /mi-cuenta,
                             /verificar, /olvide-mi-contrasena, /restablecer, /privacidad, /terminos
     admin/                ← panel: agenda, turnos, servicios, profesionales, horarios, coberturas, galería, lista de espera, auditoría
-    api/                  ← Auth.js, descarga de .ics y de los datos del paciente, cron de recordatorios y health check
+    api/                  ← Auth.js, descarga de .ics y de los datos del paciente, crons (recordatorios y limpieza) y health check
   components/             ← ui/, site/, booking/, admin/, auth/
 prisma/
   schema.prisma           ← esquema de datos
@@ -58,7 +58,7 @@ tests/                    ← tests de Vitest
 e2e/                      ← pruebas de punta a punta con Playwright
 .github/workflows/ci.yml  ← CI: chequeos, tests, build y Playwright
 docker-compose.yml        ← Postgres 16 para desarrollo
-vercel.json               ← cron de recordatorios en Vercel
+vercel.json               ← crons de recordatorios y limpieza en Vercel
 ```
 
 ## Roles
@@ -75,7 +75,7 @@ vercel.json               ← cron de recordatorios en Vercel
 - **Sesiones**: cada usuario tiene `sessionVersion`, que viaja en el JWT. Al cambiar la contraseña o el rol se incrementa y todas las sesiones abiertas de esa cuenta quedan cerradas.
 - **Acceso al panel con un email existente**: si la cuenta tiene turnos activos como paciente, no se promueve. Si su email no está verificado (cualquiera pudo registrarla antes que el profesional), hay que cargar una contraseña nueva: la anterior se descarta y se cierran sus sesiones.
 - **Google con un email registrado sin verificar**: al entrar con Google se descarta la contraseña que tenía esa cuenta (nadie había probado ser dueño del email) y se cierran sus sesiones.
-- **Rate limit** (`src/lib/rate-limit.ts`): ventana fija con contadores en la tabla `RateLimit`, así que cuenta bien aunque haya varias instancias. Límites: login 5 cada 15 min por IP + email, registro 3/h por IP, recuperar contraseña 5/h por IP, reenviar verificación 5/h, lista de espera 5/h por IP, reservas 20/h por paciente y eliminar la cuenta 5 cada 15 min. La IP sale de `x-forwarded-for`: solo es confiable detrás de un proxy que lo reescriba (Vercel, Nginx, Cloudflare).
+- **Rate limit** (`src/lib/rate-limit.ts`): ventana fija con contadores en la tabla `RateLimit`, así que cuenta bien aunque haya varias instancias. La clave (IP y, a veces, email o id) se guarda como HMAC-SHA256 con `RATE_LIMIT_SECRET` o, si está vacía, con un secreto derivado de `AUTH_SECRET`: en la base no quedan IPs ni emails. Cambiar ese secreto reinicia los contadores. Límites: login 5 cada 15 min por IP + email, registro 3/h por IP, recuperar contraseña 5/h por IP, reenviar verificación 5/h, lista de espera 5/h por IP, reservas 20/h por paciente y eliminar la cuenta 5 cada 15 min. La IP sale de `x-forwarded-for`: solo es confiable detrás de un proxy que lo reescriba (Vercel, Nginx, Cloudflare).
 - **Captcha** (Cloudflare Turnstile): en registro, recuperar contraseña y lista de espera sin cuenta. Se activa al cargar `TURNSTILE_SITE_KEY` y `TURNSTILE_SECRET_KEY` y se valida en el servidor; si Cloudflare no responde, se rechaza.
 - Las contraseñas se guardan con bcrypt (costo 12). Los emails salen por el SMTP configurado (ver *Avisos automáticos*); sin SMTP, el enlace se imprime en la consola.
 
@@ -94,6 +94,27 @@ Pensado para la Ley 25.326 de Protección de Datos Personales. El código resuel
   - Conserva los turnos con fecha, servicio, profesional y estado, a nombre de “Cuenta eliminada”.
   - No alcanza a las copias de seguridad, a los emails y WhatsApp ya enviados ni a la historia clínica que el consultorio lleve aparte.
 - **Cuentas de administración**: no tienen esa opción; se gestionan desde el panel.
+
+### Retención de datos
+
+Un cron llama una vez por día a `GET /api/cron/limpieza`, con el mismo `CRON_SECRET` que los recordatorios, y borra:
+
+| Dato | Se borra |
+|---|---|
+| Contadores del rate limit (`RateLimit`) | Al vencer su ventana (1 hora como máximo). Además, si la misma clave vuelve antes de la limpieza, se borra en ese momento |
+| Auditoría (`AuditLog`) | A los `AUDIT_RETENTION_DAYS` días: 730 por defecto, y `0` la conserva siempre |
+| Enlaces de verificación y de contraseña (`VerificationToken`) | 7 días después de vencer o de usarse |
+| Pedidos de lista de espera sin confirmar | A los 7 días de anotarse |
+
+- Los turnos y las cuentas no se borran solos. Los pedidos de lista de espera confirmados, tampoco.
+- Borra en lotes de 1000, durante 45 segundos como máximo. Responde `{ rateLimits, tokens, waitlist, auditLogs, finished }`: con `finished: false` quedó algo pendiente, que sigue en la corrida siguiente.
+- Si cambiás un plazo, actualizá también `/privacidad` (`clinicConfig.legal`) y su versión.
+- **Vercel**: ya está en `vercel.json`, todos los días a las 6:30 UTC (3:30 de Argentina).
+- **Railway**: otro servicio igual al de los recordatorios (ver *Recordatorio 24 h antes*), con *Cron Schedule* `30 6 * * *` y la ruta `/api/cron/limpieza`.
+- **VPS**: otra línea en `crontab -e`, con el mismo archivo del encabezado. La hora es la del servidor:
+  ```bash
+  30 3 * * * curl -fsS -H @$HOME/.cron-recordatorios https://tudominio.com/api/cron/limpieza
+  ```
 - **Lista de espera sin cuenta**: quien la usó tiene que pedir el acceso o la baja por email. El pedido se elimina desde *Panel → Lista de espera*.
 
 Si agregás un campo con datos personales, sumalo a `exportUserData` y `anonymizeUser` (`src/lib/privacy.ts`).
@@ -111,7 +132,7 @@ Si agregás un campo con datos personales, sumalo a `exportUserData` y `anonymiz
 - **Insurance**: obras sociales, prepagas y particular, con condiciones.
 - **GalleryImage**: fotos del espacio y del equipo.
 - **WaitlistEntry**: pedidos de aviso cuando se libera un lugar (`PENDING_CONFIRMATION | OPEN | NOTIFIED | CLOSED`), con el consentimiento de quien se anotó.
-- **RateLimit**: contadores del rate limit (clave, cantidad, fin de la ventana).
+- **RateLimit**: contadores del rate limit (HMAC de la clave, cantidad, fin de la ventana).
 - **AuditLog**: registro de auditoría (`actorId`, `action`, `entity`, `entityId`, `data`, `createdAt`). Sin claves foráneas, para que sobreviva a lo que se borra.
 - **ClinicSettings**: configuración editable desde el panel; `maxConcurrentPatients` es la cantidad de pacientes que puede haber en el local al mismo tiempo (0 = sin límite).
 
@@ -134,7 +155,7 @@ Los roles, estados, modalidades y categorías son `enum` de Prisma: la base rech
 - eliminó su propia cuenta de paciente;
 - eliminó un profesional, servicio, cobertura, imagen, franja horaria, bloqueo o pedido de lista de espera.
 
-Cada registro se guarda en la misma transacción que el cambio, y en `data` no van nombres, contacto ni notas de pacientes. La tabla no se depura sola.
+Cada registro se guarda en la misma transacción que el cambio, y en `data` no van nombres, contacto ni notas de pacientes. Se borra a los `AUDIT_RETENTION_DAYS` días (ver *Retención de datos*).
 
 ## Reglas de disponibilidad y cupos
 
@@ -178,7 +199,7 @@ Los turnos que ya pasaron no generan avisos de cancelación ni de confirmación.
 
 Un cron llama cada hora a `GET /api/cron/recordatorios` con el encabezado `Authorization: Bearer CRON_SECRET`. La ruta manda email y WhatsApp a los turnos **confirmados** que empiezan en las próximas 24 h, y los marca en `reminderSentAt` para no repetir. Si fallan los dos canales, reintenta en la corrida siguiente. Quien reservó con menos de 24 h de anticipación no lo recibe, porque acaba de recibir la confirmación. Responde `{ sent, failed, skipped }`.
 
-- **Vercel**: `vercel.json` ya tiene el cron. Cargá `CRON_SECRET` en las variables del proyecto y Vercel lo manda solo. **El plan Hobby solo permite crons diarios y con este el deploy falla**: hace falta el plan Pro, o borrar `vercel.json` y llamar a la ruta desde un cron externo.
+- **Vercel**: `vercel.json` ya tiene el cron. Cargá `CRON_SECRET` en las variables del proyecto y Vercel lo manda solo. **El plan Hobby solo permite crons diarios y con este el deploy falla**: hace falta el plan Pro, o sacar ese cron de `vercel.json` y llamar a la ruta desde uno externo.
 - **Railway**: creá un servicio aparte con *Cron Schedule* `0 * * * *`, las variables `APP_URL` y `CRON_SECRET`, la imagen `curlimages/curl` y este comando:
   ```bash
   sh -c 'curl -fsS -H "Authorization: Bearer $CRON_SECRET" "$APP_URL/api/cron/recordatorios"'
@@ -290,6 +311,8 @@ Se validan al arrancar (`src/lib/env.ts`): si falta una obligatoria o tiene un f
 | `AUTH_TRUST_HOST` | `true` detrás de un proxy o en local |
 | `AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET` | Credenciales de Google OAuth. Si están vacías, el botón de Google no aparece |
 | `TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY` | Captcha de Cloudflare Turnstile (opcional). Se crean gratis en el panel de Cloudflare → Turnstile |
+| `RATE_LIMIT_SECRET` | Secreto para las claves del rate limit (opcional, mínimo 32 caracteres). Vacía, se deriva de `AUTH_SECRET` |
+| `AUDIT_RETENTION_DAYS` | Días que se conserva la auditoría (por defecto 730; `0` = siempre) |
 | `S3_*` | Fotos en S3 o R2 (opcional, ver *Fotos*) |
 | `SENTRY_DSN` | Errores en Sentry (opcional, ver *Monitoreo*) |
 
@@ -331,7 +354,7 @@ Cada canal se activa al completar sus variables. Sin configurar, los avisos igua
 | `WHATSAPP_PHONE_NUMBER_ID` | ID del número emisor (WhatsApp Manager → API Setup) |
 | `WHATSAPP_TEMPLATE` | Plantilla aprobada para la lista de espera |
 | `WHATSAPP_REMINDER_TEMPLATE` | Plantilla aprobada para el recordatorio 24 h antes |
-| `CRON_SECRET` | Secreto de la ruta de recordatorios (mínimo 16 caracteres). Sin él, no se envían |
+| `CRON_SECRET` | Secreto de los crons de recordatorios y limpieza (mínimo 16 caracteres). Sin él, no corre ninguno |
 | `WHATSAPP_TEMPLATE_LANG` | Idioma de la plantilla (por defecto `es_AR`) |
 | `WHATSAPP_API_VERSION` | Versión de Graph API (por defecto `v26.0`) |
 
@@ -382,7 +405,7 @@ En cada publicación, en este orden:
 Según el hosting:
 
 - **Vercel**: el comando de build es `npm run db:deploy && npm run build`. Necesita un Postgres externo (Neon, Supabase, Railway), fotos en S3 o R2 y, por el cron de cada hora, el plan Pro (ver *Recordatorio 24 h antes*).
-- **Railway**: un servicio para el sitio, uno de Postgres y otro para el cron. Poné `npm run db:deploy` como *Pre-deploy command* y `/api/health` como *Healthcheck path*. Sin S3 hace falta un volumen en `public/uploads`.
+- **Railway**: un servicio para el sitio, uno de Postgres y uno para cada cron (recordatorios y limpieza). Poné `npm run db:deploy` como *Pre-deploy command* y `/api/health` como *Healthcheck path*. Sin S3 hace falta un volumen en `public/uploads`.
 - **VPS**: Node 22.12 o superior, Postgres 16 y un proxy con HTTPS (Nginx o Caddy) que reescriba `x-forwarded-for`; definí `AUTH_TRUST_HOST=true`.
 
 ### Checklist de puesta en producción
@@ -412,7 +435,7 @@ Según el hosting:
 
 - [ ] Obligatorias: `DATABASE_URL`, `AUTH_SECRET` (nuevo, distinto del de desarrollo) y `APP_URL`.
 - [ ] Email: `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` y `EMAIL_FROM`. Sin esto nadie que se registre con contraseña puede confirmar su email ni reservar. Configurá SPF y DKIM en el dominio para no caer en spam.
-- [ ] Recordatorios: `CRON_SECRET` y el cron activo.
+- [ ] Recordatorios y limpieza: `CRON_SECRET` y los dos crons activos.
 - [ ] Recomendadas: `TURNSTILE_SITE_KEY` y `TURNSTILE_SECRET_KEY`, `SENTRY_DSN`.
 - [ ] Según el caso: `S3_*` (obligatorias si el hosting no tiene disco persistente), `AUTH_GOOGLE_*` y `WHATSAPP_*` con las dos plantillas aprobadas por Meta.
 

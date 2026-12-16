@@ -108,10 +108,6 @@ export async function anonymizeUser(user: User) {
     await tx.appointment.updateMany({ where: { patientId: user.id }, data: { notes: null, coverage: null } });
     await tx.waitlistEntry.deleteMany({ where: ownWaitlist(user) });
     await tx.verificationToken.deleteMany({ where: { userId: user.id } });
-    // Las claves del rate limit terminan con el email o el id.
-    await tx.rateLimit.deleteMany({
-      where: { OR: [{ key: { endsWith: `:${user.email}` } }, { key: { endsWith: `:${user.id}` } }] },
-    });
     await tx.user.update({
       where: { id: user.id },
       data: {

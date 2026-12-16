@@ -48,7 +48,8 @@ export async function sendWaitlistConfirmation(
 ) {
   const link = appUrl(`/lista-espera/confirmar?token=${token}`);
   const body = `Te anotaste en la lista de espera de ${entry.service.name}. Confirmá tu lugar para que te avisemos cuando se libere un turno.`;
-  const note = "Hasta que lo confirmes no te vamos a mandar avisos. Si no fuiste vos, ignorá este mensaje.";
+  const note =
+    "Hasta que lo confirmes no te vamos a mandar avisos, y a los 7 días borramos el pedido. Si no fuiste vos, ignorá este mensaje.";
   await sendEmail({
     to: entry.email,
     subject: `Confirmá tu lugar en la lista de espera · ${clinicConfig.name}`,

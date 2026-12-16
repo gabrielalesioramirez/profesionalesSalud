@@ -1,5 +1,7 @@
 import "server-only";
+import { createHmac } from "node:crypto";
 import { prisma } from "@/lib/db";
+import { env } from "@/lib/env";
 
 export type LimitOptions = { max: number; windowSec: number };
 
@@ -13,26 +15,20 @@ export const LIMITS = {
   booking: { max: 20, windowSec: 3600 },
 } satisfies Record<string, LimitOptions>;
 
-/**
- * Ventana fija guardada en la base: funciona igual con una o varias instancias.
- * shortcut: las claves vencidas no se borran (se reutilizan si vuelve la misma); purgar con un cron si la tabla crece.
- */
-export async function limit(key: string, { max, windowSec }: LimitOptions, now = new Date()) {
-  const bumped = await prisma.rateLimit.updateMany({
-    where: { key, resetAt: { gt: now } },
-    data: { count: { increment: 1 } },
+const secret = env.RATE_LIMIT_SECRET ?? createHmac("sha256", env.AUTH_SECRET).update("rate-limit").digest();
+
+/** Ventana fija guardada en la base: funciona igual con una o varias instancias. */
+export async function limit(rawKey: string, { max, windowSec }: LimitOptions, now = new Date()) {
+  // La clave trae IP, email o id. Se guarda su HMAC: sin el secreto no se puede averiguar probando valores.
+  const key = createHmac("sha256", secret).update(rawKey).digest("hex");
+  await prisma.rateLimit.deleteMany({ where: { key, resetAt: { lte: now } } });
+  // Un solo INSERT … ON CONFLICT: los pedidos simultáneos se cuentan todos.
+  const { count, resetAt } = await prisma.rateLimit.upsert({
+    where: { key },
+    create: { key, count: 1, resetAt: new Date(now.getTime() + windowSec * 1000) },
+    update: { count: { increment: 1 } },
   });
-  if (bumped.count === 0) {
-    const resetAt = new Date(now.getTime() + windowSec * 1000);
-    await prisma.rateLimit.upsert({
-      where: { key },
-      create: { key, count: 1, resetAt },
-      update: { count: 1, resetAt },
-    });
-    return { ok: max >= 1, retryAfterSec: 0 };
-  }
-  const row = await prisma.rateLimit.findUniqueOrThrow({ where: { key } });
-  return { ok: row.count <= max, retryAfterSec: Math.ceil((row.resetAt.getTime() - now.getTime()) / 1000) };
+  return { ok: count <= max, retryAfterSec: Math.ceil((resetAt.getTime() - now.getTime()) / 1000) };
 }
 
 /** IP del visitante. Confía en x-forwarded-for: solo es fiable detrás de un proxy que lo reescriba (Vercel, Nginx, Cloudflare). */

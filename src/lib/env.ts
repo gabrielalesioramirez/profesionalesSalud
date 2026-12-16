@@ -44,8 +44,16 @@ function buildSchema(production: boolean) {
     WHATSAPP_TEMPLATE_LANG: z.string().default("es_AR"),
     WHATSAPP_API_VERSION: z.string().default("v26.0"),
 
-    // Sin él, la ruta de recordatorios rechaza todos los pedidos.
+    // Sin él, las rutas de /api/cron rechazan todos los pedidos.
     CRON_SECRET: z.string().min(16, "es muy corto (mínimo 16 caracteres)").optional(),
+
+    // Sin él se deriva de AUTH_SECRET.
+    RATE_LIMIT_SECRET: z.string().min(32, "es muy corto (mínimo 32 caracteres)").optional(),
+    AUDIT_RETENTION_DAYS: z.coerce
+      .number({ error: "tiene que ser un número" })
+      .int("tiene que ser un número entero")
+      .min(0, "no puede ser negativo (0 = no borrar)")
+      .default(730),
 
     S3_BUCKET: optional,
     S3_ACCESS_KEY_ID: optional,

@@ -39,6 +39,12 @@ describe("validación del entorno", () => {
     expect(() => parseEnv({ ...ok, ...s3, S3_PUBLIC_URL: "" })).toThrow(/S3_PUBLIC_URL: falta/);
   });
 
+  it("AUDIT_RETENTION_DAYS: 730 por defecto, admite 0 y rechaza negativos", () => {
+    expect(parseEnv({ ...ok, AUDIT_RETENTION_DAYS: "" }).AUDIT_RETENTION_DAYS).toBe(730);
+    expect(parseEnv({ ...ok, AUDIT_RETENTION_DAYS: "0" }).AUDIT_RETENTION_DAYS).toBe(0);
+    expect(() => parseEnv({ ...ok, AUDIT_RETENTION_DAYS: "-1" })).toThrow(/AUDIT_RETENTION_DAYS/);
+  });
+
   it("rechaza SQLite y secretos cortos sin mostrar el valor", () => {
     expect(() => parseEnv({ ...ok, DATABASE_URL: "file:./dev.db" })).toThrow(/DATABASE_URL: tiene que empezar/);
     try {

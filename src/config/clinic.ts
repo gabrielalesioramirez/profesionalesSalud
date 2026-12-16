@@ -107,6 +107,11 @@ export const clinicConfig = {
           // TODO legal: la Ley 26.529 (art. 18) obliga a guardar la historia clínica al menos 10 años desde la
           // última actuación. Definir si los turnos del sitio forman parte de ella: en ese caso no alcanza con anonimizar.
           "La historia clínica que lleva cada profesional se conserva aparte, durante el plazo que fija la Ley 26.529, aunque elimines tu cuenta de este sitio.",
+          "Si te anotás en la lista de espera y no confirmás tu email, borramos el pedido a los 7 días. Los enlaces para confirmar tu email o cambiar tu contraseña los borramos 7 días después de que vencen o los usás.",
+          // Si cambiás AUDIT_RETENTION_DAYS, cambiá también este plazo.
+          // TODO legal: confirmar que 2 años alcanza para el registro de cambios.
+          "El registro de quién cambió qué en el sitio lo borramos a los 2 años. No incluye tu nombre, tu contacto ni tus comentarios.",
+          "Para frenar abusos, cada intento de ingreso, registro o reserva guarda un código cifrado que se calcula con tu dirección IP y, a veces, tu email. No permite leerlos y lo borramos en uno o dos días.",
           "Las copias de seguridad pueden conservar datos eliminados hasta que se renuevan: [TODO legal: plazo de las copias].",
         ],
       },
