@@ -27,8 +27,17 @@ type CreateInput = {
 const MAX_RETRIES = 3;
 
 /**
+ * Prisma 7 da P2034 si el conflicto aparece en una consulta, pero si Postgres lo detecta
+ * recién al confirmar (COMMIT) deja pasar el error del adaptador sin traducir.
+ */
+function isWriteConflict(e: unknown) {
+  if (e instanceof Prisma.PrismaClientKnownRequestError) return e.code === "P2034";
+  return e instanceof Error && (e.cause as { kind?: string } | undefined)?.kind === "TransactionWriteConflict";
+}
+
+/**
  * Repite la transacción si Postgres la aborta por un conflicto con otra
- * simultánea (P2034). La espera crece en cada intento y es aleatoria, para
+ * simultánea. La espera crece en cada intento y es aleatoria, para
  * que dos reservas que chocaron no vuelvan a chocar.
  */
 export async function withConflictRetry<T>(run: () => Promise<T>): Promise<T> {
@@ -36,7 +45,7 @@ export async function withConflictRetry<T>(run: () => Promise<T>): Promise<T> {
     try {
       return await run();
     } catch (e) {
-      if (!(e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2034")) throw e;
+      if (!isWriteConflict(e)) throw e;
       if (attempt >= MAX_RETRIES) {
         throw new BookingError("Ese horario se está reservando en este momento, probá de nuevo.");
       }

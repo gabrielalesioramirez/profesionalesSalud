@@ -31,7 +31,10 @@ test("registro → verificación → reserva → cancelación → eliminar la cu
   await page.getByRole("link", { name: /Valentina Ruiz/ }).click();
   await expect(page.getByRole("heading", { name: "Elegí el día" })).toBeVisible();
   // El último día con lugar: siempre está a más de 24 h, así que se puede cancelar.
-  await page.locator('a[href*="fecha="]:not([href*="hora="])').filter({ hasText: "turnos" }).last().click();
+  const lastDay = page.locator('a[href*="fecha="]:not([href*="hora="])').filter({ hasText: "turnos" }).last();
+  await lastDay.click();
+  // Hasta que carga ese día se siguen viendo los horarios del primero, que puede estar a menos de 24 h.
+  await expect(lastDay).toHaveAttribute("aria-current", "date");
   await page.locator('a[href*="hora="]').first().click();
   await page.getByRole("button", { name: "Confirmar turno" }).click();
 

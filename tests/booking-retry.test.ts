@@ -46,4 +46,29 @@ describe("reintentos ante conflictos de escritura", () => {
     expect((await prisma.rateLimit.findUniqueOrThrow({ where: { key } })).count).toBe(2);
     expect(runs).toBeGreaterThan(2);
   });
+
+  it("también reintenta si Postgres detecta el conflicto recién al confirmar", async () => {
+    await resetDb();
+    let runs = 0;
+    let arrived = 0;
+    let release = () => {};
+    const bothWrote = new Promise<void>((ok) => (release = ok));
+    /** Cada una cuenta y agrega: las dos no pueden ver cero, y ninguna pisa la fila de la otra. */
+    const add = (key: string) =>
+      withConflictRetry(() =>
+        prisma.$transaction(
+          async (tx) => {
+            runs++;
+            const count = await tx.rateLimit.count();
+            await tx.rateLimit.create({ data: { key, count, resetAt: new Date() } });
+            if (++arrived === 2) release();
+            await bothWrote;
+          },
+          { isolationLevel: "Serializable" },
+        ),
+      );
+    await Promise.all([add("a"), add("b")]);
+    expect((await prisma.rateLimit.findMany()).map((r) => r.count).sort()).toEqual([0, 1]);
+    expect(runs).toBe(3);
+  });
 });
