@@ -44,12 +44,17 @@ const nextConfig: NextConfig = {
   },
   images: {
     remotePatterns: s3
-      ? [{ protocol: s3.protocol === "http:" ? "http" : "https", hostname: s3.hostname, port: s3.port, pathname: "/**" }]
+      ? [
+          {
+            protocol: s3.protocol === "http:" ? "http" : "https",
+            hostname: s3.hostname,
+            port: s3.port,
+            pathname: "/**",
+          },
+        ]
       : [],
   },
-  async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
-  },
+  headers: () => Promise.resolve([{ source: "/:path*", headers: securityHeaders }]),
 };
 
 export default nextConfig;

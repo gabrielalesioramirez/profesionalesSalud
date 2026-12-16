@@ -1,0 +1,6 @@
+# Además de lo que ignora .gitignore.
+package-lock.json
+prisma/migrations
+# Las tablas del README se mantienen a mano.
+*.md
+.claude

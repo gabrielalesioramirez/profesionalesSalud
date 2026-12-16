@@ -1,11 +1,4 @@
-import type {
-  AppointmentStatus,
-  GalleryCategory,
-  InsuranceKind,
-  Modality,
-  Role,
-  WaitlistStatus,
-} from "@prisma/client";
+import type { AppointmentStatus, GalleryCategory, InsuranceKind, Modality, Role, WaitlistStatus } from "@prisma/client";
 
 // Los tipos salen de los enums de prisma/schema.prisma. Acá van las listas (para zod y
 // los formularios) y las etiquetas. Solo se importan tipos: este archivo también se usa en el cliente.
@@ -53,7 +46,12 @@ export const GALLERY_CATEGORY_LABEL: Record<GalleryCategory, string> = {
   TEAM: "Equipo",
 };
 
-export const WAITLIST_STATUSES = ["PENDING_CONFIRMATION", "OPEN", "NOTIFIED", "CLOSED"] as const satisfies readonly WaitlistStatus[];
+export const WAITLIST_STATUSES = [
+  "PENDING_CONFIRMATION",
+  "OPEN",
+  "NOTIFIED",
+  "CLOSED",
+] as const satisfies readonly WaitlistStatus[];
 export const WAITLIST_STATUS_LABEL: Record<WaitlistStatus, string> = {
   PENDING_CONFIRMATION: "Sin confirmar",
   OPEN: "En espera",
@@ -61,15 +59,7 @@ export const WAITLIST_STATUS_LABEL: Record<WaitlistStatus, string> = {
   CLOSED: "Cerrada",
 };
 
-export const WEEKDAYS = [
-  "Domingo",
-  "Lunes",
-  "Martes",
-  "Miércoles",
-  "Jueves",
-  "Viernes",
-  "Sábado",
-] as const;
+export const WEEKDAYS = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"] as const;
 
 export function groupFormatLabel(capacity: number) {
   return capacity > 1 ? `Grupal · hasta ${capacity} personas` : "Individual";

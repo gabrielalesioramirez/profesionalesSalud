@@ -31,13 +31,21 @@ export function RescheduleForm({
             >
               <input type="radio" name="time" value={s.time} className="sr-only" required />
               <span className="block font-medium">{s.time}</span>
-              {s.capacity > 1 && <span className="text-[11px] text-muted">{s.remaining}/{s.capacity}</span>}
+              {s.capacity > 1 && (
+                <span className="text-[11px] text-muted">
+                  {s.remaining}/{s.capacity}
+                </span>
+              )}
             </label>
           ))}
         </div>
       )}
       <FormMessage state={state} />
-      {slots.length > 0 && <SubmitButton size="sm" pendingText="Reprogramando…">Reprogramar a este horario</SubmitButton>}
+      {slots.length > 0 && (
+        <SubmitButton size="sm" pendingText="Reprogramando…">
+          Reprogramar a este horario
+        </SubmitButton>
+      )}
     </form>
   );
 }

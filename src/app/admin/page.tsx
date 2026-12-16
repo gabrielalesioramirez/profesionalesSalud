@@ -84,7 +84,7 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
       timeOff: { where: { start: { lt: rangeEnd }, end: { gt: rangeStart } } },
     },
   });
-  const colorOf = new Map(professionals.map((p, i) => [p.id, PRO_COLORS[i % PRO_COLORS.length]!]));
+  const colorOf = new Map(professionals.map((p, i) => [p.id, PRO_COLORS[i % PRO_COLORS.length]]));
   const selectedPro = professionals.find((p) => p.id === sp.profesional);
 
   const where: Prisma.AppointmentWhereInput = {
@@ -122,7 +122,14 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
 
   const qs = (patch: Partial<Search>) => {
     const q = new URLSearchParams();
-    const merged = { vista: view, fecha: date, profesional: sp.profesional, servicio: sp.servicio, estado: sp.estado, ...patch };
+    const merged = {
+      vista: view,
+      fecha: date,
+      profesional: sp.profesional,
+      servicio: sp.servicio,
+      estado: sp.estado,
+      ...patch,
+    };
     for (const [k, v] of Object.entries(merged)) if (v) q.set(k, v);
     return `/admin?${q.toString()}`;
   };
@@ -173,9 +180,7 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
         end: t.end >= dayEnd ? 24 * 60 : minutesOf(t.end),
         label: t.reason,
       }));
-    const groups = toGroups(
-      appointments.filter((a) => a.professionalId === p.id && toDateKey(a.start) === dayKey),
-    );
+    const groups = toGroups(appointments.filter((a) => a.professionalId === p.id && toDateKey(a.start) === dayKey));
     return { work, off, groups };
   };
 
@@ -210,14 +215,20 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
       />
 
       {releasedSlots > 0 && (
-        <div role="status" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-accent/30 bg-accent/8 px-5 py-3 text-sm">
+        <div
+          role="status"
+          className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-accent/30 bg-accent/8 px-5 py-3 text-sm"
+        >
           <p>
             <span className="font-medium">
               {releasedSlots === 1 ? "Se liberó 1 lugar" : `Se liberaron ${releasedSlots} lugares`}
             </span>{" "}
-            y se avisó a {openOffers.length} {openOffers.length === 1 ? "persona" : "personas"} de la lista de espera. Todavía nadie lo tomó.
+            y se avisó a {openOffers.length} {openOffers.length === 1 ? "persona" : "personas"} de la lista de espera.
+            Todavía nadie lo tomó.
           </p>
-          <Link href="/admin/lista-espera" className="font-medium text-primary hover:underline">Ver avisos →</Link>
+          <Link href="/admin/lista-espera" className="font-medium text-primary hover:underline">
+            Ver avisos →
+          </Link>
         </div>
       )}
 
@@ -250,25 +261,54 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
 
       <Card className="mb-6 flex flex-col gap-4 p-4 xl:flex-row xl:items-center xl:justify-between">
         <div className="flex items-center gap-2">
-          <Link href={qs({ fecha: addDays(date, -step) })} className={buttonClass("secondary", "sm")} aria-label="Anterior">←</Link>
-          <Link href={qs({ fecha: todayKey() })} className={buttonClass("secondary", "sm")}>Hoy</Link>
-          <Link href={qs({ fecha: addDays(date, step) })} className={buttonClass("secondary", "sm")} aria-label="Siguiente">→</Link>
+          <Link
+            href={qs({ fecha: addDays(date, -step) })}
+            className={buttonClass("secondary", "sm")}
+            aria-label="Anterior"
+          >
+            ←
+          </Link>
+          <Link href={qs({ fecha: todayKey() })} className={buttonClass("secondary", "sm")}>
+            Hoy
+          </Link>
+          <Link
+            href={qs({ fecha: addDays(date, step) })}
+            className={buttonClass("secondary", "sm")}
+            aria-label="Siguiente"
+          >
+            →
+          </Link>
           <p className="ml-2 font-medium first-letter:uppercase">{rangeLabel}</p>
         </div>
         <form className="flex flex-wrap items-center gap-2" action="/admin">
           <input type="hidden" name="vista" value={view} />
           {selectedPro && <input type="hidden" name="profesional" value={selectedPro.id} />}
-          <input type="date" name="fecha" defaultValue={date} className="input w-auto py-1.5 text-sm" aria-label="Fecha" />
-          <Select name="servicio" defaultValue={sp.servicio ?? ""} className="w-auto py-1.5 text-sm" aria-label="Servicio">
+          <input
+            type="date"
+            name="fecha"
+            defaultValue={date}
+            className="input w-auto py-1.5 text-sm"
+            aria-label="Fecha"
+          />
+          <Select
+            name="servicio"
+            defaultValue={sp.servicio ?? ""}
+            className="w-auto py-1.5 text-sm"
+            aria-label="Servicio"
+          >
             <option value="">Todos los servicios</option>
             {services.map((s) => (
-              <option key={s.id} value={s.id}>{s.name}</option>
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
             ))}
           </Select>
           <Select name="estado" defaultValue={sp.estado ?? ""} className="w-auto py-1.5 text-sm" aria-label="Estado">
             <option value="">Activos</option>
             {APPOINTMENT_STATUSES.map((s) => (
-              <option key={s} value={s}>{STATUS_LABEL[s]}</option>
+              <option key={s} value={s}>
+                {STATUS_LABEL[s]}
+              </option>
             ))}
           </Select>
           <button className={buttonClass("primary", "sm")}>Filtrar</button>
@@ -297,7 +337,10 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
               const d = columnData(p, date);
               return (
                 <div key={p.id} className={selectedPro ? "min-w-[320px] flex-1" : "w-52 shrink-0"}>
-                  <Link href={qs({ profesional: p.id })} className="mb-2 flex h-12 items-center gap-2 rounded-xl px-1 hover:bg-sunken">
+                  <Link
+                    href={qs({ profesional: p.id })}
+                    className="mb-2 flex h-12 items-center gap-2 rounded-xl px-1 hover:bg-sunken"
+                  >
                     <Avatar name={p.name} src={p.photoUrl} size={32} />
                     <span className="min-w-0">
                       <span className="block truncate text-sm font-medium">{p.name}</span>
@@ -330,7 +373,12 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
                   >
                     {formatShortDate(dateKeyToDate(k))}
                   </Link>
-                  <CalendarColumn from={from} to={to} color={colorOf.get(selectedPro.id)!} {...columnData(selectedPro, k)} />
+                  <CalendarColumn
+                    from={from}
+                    to={to}
+                    color={colorOf.get(selectedPro.id)!}
+                    {...columnData(selectedPro, k)}
+                  />
                 </div>
               ))}
             </div>
@@ -342,8 +390,14 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
               {dayKeys.map((k) => {
                 const dayAppts = appointments.filter((a) => toDateKey(a.start) === k);
                 return (
-                  <div key={k} className={`rounded-2xl border bg-surface p-3 ${k === todayKey() ? "border-primary" : "border-line"}`}>
-                    <Link href={qs({ vista: "dia", fecha: k })} className="mb-3 block text-sm font-medium first-letter:uppercase hover:text-primary">
+                  <div
+                    key={k}
+                    className={`rounded-2xl border bg-surface p-3 ${k === todayKey() ? "border-primary" : "border-line"}`}
+                  >
+                    <Link
+                      href={qs({ vista: "dia", fecha: k })}
+                      className="mb-3 block text-sm font-medium first-letter:uppercase hover:text-primary"
+                    >
                       {formatShortDate(dateKeyToDate(k))}
                       <span className="ml-1 text-xs font-normal text-muted">({dayAppts.length})</span>
                     </Link>
@@ -354,7 +408,9 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
                           key={a.id}
                           href={`/admin/turnos/${a.id}`}
                           className="block rounded-lg border-l-[3px] bg-canvas px-2.5 py-2 text-xs hover:bg-sunken"
-                          style={{ borderColor: a.status === "PENDING" ? "var(--c-accent)" : colorOf.get(a.professionalId) }}
+                          style={{
+                            borderColor: a.status === "PENDING" ? "var(--c-accent)" : colorOf.get(a.professionalId),
+                          }}
                         >
                           <span className="font-medium">{formatTime(a.start)}</span> {a.patient.name}
                           <span className="block truncate text-muted">{a.service.name}</span>
@@ -382,30 +438,45 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
                 </div>
                 <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <Link href={`/admin/turnos/${a.id}`} className="font-medium hover:text-primary">{a.patient.name}</Link>
+                    <Link href={`/admin/turnos/${a.id}`} className="font-medium hover:text-primary">
+                      {a.patient.name}
+                    </Link>
                     <StatusBadge status={a.status} />
                   </div>
                   <p className="flex items-center gap-1.5 text-sm text-muted">
-                    <span className="size-2 rounded-full" style={{ background: colorOf.get(a.professionalId) }} aria-hidden />
+                    <span
+                      className="size-2 rounded-full"
+                      style={{ background: colorOf.get(a.professionalId) }}
+                      aria-hidden
+                    />
                     {a.professional.name} · {a.service.name} · {MODALITY_LABEL[a.modality]}
                   </p>
                   <p className="text-sm text-muted">
                     {a.patient.phone && (
                       <>
-                        <a href={whatsappTo(a.patient.phone)} target="_blank" rel="noreferrer" className="text-primary hover:underline">
+                        <a
+                          href={whatsappTo(a.patient.phone)}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-primary hover:underline"
+                        >
                           {a.patient.phone}
                         </a>
                         {" · "}
                       </>
                     )}
-                    <a href={`mailto:${a.patient.email}`} className="hover:text-ink">{a.patient.email}</a>
+                    <a href={`mailto:${a.patient.email}`} className="hover:text-ink">
+                      {a.patient.email}
+                    </a>
                     {a.coverage ? ` · ${a.coverage}` : a.patient.insurance ? ` · ${a.patient.insurance.name}` : ""}
                   </p>
                   {a.notes && <p className="text-sm italic text-muted">“{a.notes}”</p>}
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5 lg:justify-end">
                   <StatusActions id={a.id} status={a.status} isPast={a.start <= now} />
-                  <Link href={`/admin/turnos/${a.id}`} className={buttonClass("ghost", "sm")}>Ficha</Link>
+                  <Link href={`/admin/turnos/${a.id}`} className={buttonClass("ghost", "sm")}>
+                    Ficha
+                  </Link>
                 </div>
               </div>
             ))}
@@ -414,13 +485,24 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
 
       {view !== "lista" && (
         <p className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-muted">
-          <span className="flex items-center gap-1.5"><span className="size-3 rounded border border-line bg-surface" /> Horario de atención</span>
           <span className="flex items-center gap-1.5">
-            <span className="size-3 rounded border border-line" style={{ background: "repeating-linear-gradient(135deg, var(--c-sunken) 0 3px, var(--c-canvas) 3px 6px)" }} />
+            <span className="size-3 rounded border border-line bg-surface" /> Horario de atención
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span
+              className="size-3 rounded border border-line"
+              style={{
+                background: "repeating-linear-gradient(135deg, var(--c-sunken) 0 3px, var(--c-canvas) 3px 6px)",
+              }}
+            />
             Fuera de horario
           </span>
-          <span className="flex items-center gap-1.5"><span className="size-3 rounded bg-danger/15" /> Bloqueo</span>
-          <span className="flex items-center gap-1.5"><span className="size-3 rounded border-l-[3px] border-accent bg-accent/10" /> Pendiente de confirmar</span>
+          <span className="flex items-center gap-1.5">
+            <span className="size-3 rounded bg-danger/15" /> Bloqueo
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="size-3 rounded border-l-[3px] border-accent bg-accent/10" /> Pendiente de confirmar
+          </span>
           {view === "dia" && <span>“pac.” = pico de pacientes en el local en esa hora</span>}
         </p>
       )}

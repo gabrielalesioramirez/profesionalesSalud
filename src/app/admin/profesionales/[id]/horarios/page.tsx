@@ -28,7 +28,9 @@ export default async function SchedulePage({ params }: { params: Promise<{ id: s
 
   return (
     <>
-      <Link href="/admin/profesionales" className="mb-4 inline-block text-sm text-muted hover:text-ink">← Profesionales</Link>
+      <Link href="/admin/profesionales" className="mb-4 inline-block text-sm text-muted hover:text-ink">
+        ← Profesionales
+      </Link>
       <PageHeader
         title={`Horarios · ${pro.name}`}
         description="Las franjas semanales definen cuándo se ofrecen turnos. Los bloqueos anulan la disponibilidad en fechas puntuales."
@@ -48,11 +50,21 @@ export default async function SchedulePage({ params }: { params: Promise<{ id: s
                   ) : (
                     <div className="flex flex-wrap gap-2">
                       {rules.map((r) => (
-                        <form key={r.id} action={deleteAvailabilityRule} className="flex items-center gap-1 rounded-full bg-primary-soft py-1 pl-3 pr-1 text-sm text-primary-hover">
+                        <form
+                          key={r.id}
+                          action={deleteAvailabilityRule}
+                          className="flex items-center gap-1 rounded-full bg-primary-soft py-1 pl-3 pr-1 text-sm text-primary-hover"
+                        >
                           <input type="hidden" name="id" value={r.id} />
                           {r.startTime}–{r.endTime}
                           <span className="text-xs opacity-70">· c/{r.slotMinutes}′</span>
-                          <ConfirmSubmit message="¿Quitar esta franja?" variant="ghost" size="sm" className="!h-6 !px-2" aria-label="Quitar franja">
+                          <ConfirmSubmit
+                            message="¿Quitar esta franja?"
+                            variant="ghost"
+                            size="sm"
+                            className="!h-6 !px-2"
+                            aria-label="Quitar franja"
+                          >
                             ×
                           </ConfirmSubmit>
                         </form>
@@ -83,7 +95,9 @@ export default async function SchedulePage({ params }: { params: Promise<{ id: s
                   </div>
                   <form action={deleteTimeOff}>
                     <input type="hidden" name="id" value={t.id} />
-                    <ConfirmSubmit message="¿Eliminar este bloqueo?" variant="ghost" size="sm">Quitar</ConfirmSubmit>
+                    <ConfirmSubmit message="¿Eliminar este bloqueo?" variant="ghost" size="sm">
+                      Quitar
+                    </ConfirmSubmit>
                   </form>
                 </li>
               ))}

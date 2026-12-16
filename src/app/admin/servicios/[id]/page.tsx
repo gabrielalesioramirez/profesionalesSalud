@@ -18,7 +18,9 @@ export default async function ServiceEditPage({ params }: { params: Promise<{ id
 
   return (
     <div className="max-w-3xl">
-      <Link href="/admin/servicios" className="mb-4 inline-block text-sm text-muted hover:text-ink">← Servicios</Link>
+      <Link href="/admin/servicios" className="mb-4 inline-block text-sm text-muted hover:text-ink">
+        ← Servicios
+      </Link>
       <PageHeader title={service ? `Editar: ${service.name}` : "Nuevo servicio"} />
       <Card className="p-6 sm:p-8">
         <ServiceForm service={service ?? undefined} categories={cats.map((c) => c.category)} />

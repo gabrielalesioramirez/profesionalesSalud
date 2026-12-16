@@ -20,5 +20,5 @@ export const onRequestError: Instrumentation.onRequestError = async (error, requ
   if (process.env.NEXT_RUNTIME !== "nodejs" || !process.env.SENTRY_DSN) return;
   const { captureRequestError } = await import("@sentry/nextjs");
   // Sin encabezados (cookies) ni parámetros (tokens de los enlaces).
-  captureRequestError(error, { path: request.path.split("?")[0]!, method: request.method, headers: {} }, context);
+  captureRequestError(error, { path: request.path.split("?")[0], method: request.method, headers: {} }, context);
 };

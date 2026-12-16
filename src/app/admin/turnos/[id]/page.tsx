@@ -37,7 +37,12 @@ export default async function AppointmentDetailPage({
   const canReschedule = ["PENDING", "CONFIRMED"].includes(a.status);
   const rDate = isDateKey(sp.fecha) ? sp.fecha : toDateKey(a.start) >= todayKey() ? toDateKey(a.start) : todayKey();
   const slots = canReschedule
-    ? await getSlotsForDay({ professionalId: a.professionalId, serviceId: a.serviceId, dateKey: rDate, excludeAppointmentId: a.id })
+    ? await getSlotsForDay({
+        professionalId: a.professionalId,
+        serviceId: a.serviceId,
+        dateKey: rDate,
+        excludeAppointmentId: a.id,
+      })
     : [];
 
   return (
@@ -71,7 +76,13 @@ export default async function AppointmentDetailPage({
               <div className="flex flex-wrap items-end justify-between gap-3">
                 <h2 className="text-xl">Reprogramar</h2>
                 <form className="flex items-center gap-2">
-                  <input type="date" name="fecha" defaultValue={rDate} min={todayKey()} className="input w-auto py-1.5 text-sm" />
+                  <input
+                    type="date"
+                    name="fecha"
+                    defaultValue={rDate}
+                    min={todayKey()}
+                    className="input w-auto py-1.5 text-sm"
+                  />
                   <button className={buttonClass("secondary", "sm")}>Ver horarios</button>
                 </form>
               </div>
@@ -84,12 +95,24 @@ export default async function AppointmentDetailPage({
           <Card className="space-y-3 p-6">
             <h2 className="text-xl">Contacto</h2>
             <p className="text-[15px]">
-              <a href={`mailto:${a.patient.email}`} className="text-primary hover:underline">{a.patient.email}</a>
+              <a href={`mailto:${a.patient.email}`} className="text-primary hover:underline">
+                {a.patient.email}
+              </a>
             </p>
             {a.patient.phone && (
               <p className="flex flex-wrap gap-3 text-[15px]">
-                <a href={`tel:${a.patient.phone.replace(/\s/g, "")}`} className="hover:underline">{a.patient.phone}</a>
-                <a href={whatsappTo(a.patient.phone, `Hola ${a.patient.name.split(" ")[0]}, te escribimos por tu turno de ${a.service.name}.`)} target="_blank" rel="noreferrer" className="text-primary hover:underline">
+                <a href={`tel:${a.patient.phone.replace(/\s/g, "")}`} className="hover:underline">
+                  {a.patient.phone}
+                </a>
+                <a
+                  href={whatsappTo(
+                    a.patient.phone,
+                    `Hola ${a.patient.name.split(" ")[0]}, te escribimos por tu turno de ${a.service.name}.`,
+                  )}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-primary hover:underline"
+                >
                   WhatsApp
                 </a>
               </p>

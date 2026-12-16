@@ -6,8 +6,9 @@ import { getClinicSettings } from "@/lib/settings";
 import {
   addDays,
   addMinutes,
-  timeToMinutes,
   minutesToTime,
+  timeToMinutes,
+  toDateKey,
   todayKey,
   weekdayOf,
   zonedDate,
@@ -103,7 +104,7 @@ export async function getSlotsByDay(q: SlotQuery): Promise<Map<string, Slot[]>> 
   const localLimit = settings.maxConcurrentPatients;
 
   const earliest = addMinutes(now, clinicConfig.booking.minLeadHours * 60);
-  const latest = zonedDate(addDays(todayKey(), clinicConfig.booking.windowDays + 1), "00:00");
+  const latest = zonedDate(addDays(toDateKey(now), clinicConfig.booking.windowDays + 1), "00:00");
 
   for (let i = 0; i < q.days; i++) {
     const dateKey = addDays(q.fromKey, i);
@@ -162,9 +163,7 @@ export function peakOccupancy(intervals: { start: Date; end: Date }[], start: Da
   return peak;
 }
 
-export async function getSlotsForDay(
-  q: Omit<SlotQuery, "fromKey" | "days"> & { dateKey: string },
-): Promise<Slot[]> {
+export async function getSlotsForDay(q: Omit<SlotQuery, "fromKey" | "days"> & { dateKey: string }): Promise<Slot[]> {
   const map = await getSlotsByDay({ ...q, fromKey: q.dateKey, days: 1 });
   return map.get(q.dateKey) ?? [];
 }
@@ -178,5 +177,5 @@ export async function getNextAvailable(professionalId: string, serviceId: string
     days: clinicConfig.booking.windowDays + 1,
   });
   const first = [...map.entries()][0];
-  return first ? { dateKey: first[0], slot: first[1][0]! } : null;
+  return first ? { dateKey: first[0], slot: first[1][0] } : null;
 }

@@ -54,7 +54,13 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         const existing = await prisma.user.findUnique({ where: { email } });
         if (!existing) {
           await prisma.user.create({
-            data: { email, name: user.name ?? email.split("@")[0]!, image: user.image, role: "PATIENT", emailVerified: new Date() },
+            data: {
+              email,
+              name: user.name ?? email.split("@")[0],
+              image: user.image,
+              role: "PATIENT",
+              emailVerified: new Date(),
+            },
           });
         } else if (!existing.emailVerified) {
           // Cuenta creada con contraseña por alguien que nunca probó ser dueño del email:

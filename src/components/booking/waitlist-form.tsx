@@ -35,7 +35,11 @@ export function WaitlistForm({
           <p className="text-sm text-muted">Sumate a la lista de espera y te avisamos si se libera un lugar.</p>
         </div>
         {!open && (
-          <button type="button" onClick={() => setOpen(true)} className="text-sm font-medium text-primary hover:underline">
+          <button
+            type="button"
+            onClick={() => setOpen(true)}
+            className="text-sm font-medium text-primary hover:underline"
+          >
             Avisarme
           </button>
         )}

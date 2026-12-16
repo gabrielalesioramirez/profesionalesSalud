@@ -17,9 +17,12 @@ export function RuleForm({ professionalId }: { professionalId: string }) {
         <legend className="mb-2 text-sm font-medium">Días</legend>
         <div className="flex flex-wrap gap-1.5">
           {ORDER.map((d) => (
-            <label key={d} className="cursor-pointer rounded-full border border-line bg-surface px-3 py-1.5 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary has-[:checked]:text-white">
+            <label
+              key={d}
+              className="cursor-pointer rounded-full border border-line bg-surface px-3 py-1.5 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary has-[:checked]:text-white"
+            >
               <input type="checkbox" name="weekdays" value={d} className="sr-only" />
-              {WEEKDAYS[d]!.slice(0, 3)}
+              {WEEKDAYS[d].slice(0, 3)}
             </label>
           ))}
         </div>
@@ -66,7 +69,9 @@ export function TimeOffForm({ professionalId, today }: { professionalId: string;
         <Input name="reason" placeholder="Vacaciones, licencia, feriado, capacitación…" required />
       </Field>
       <div className="flex flex-wrap items-center gap-3">
-        <SubmitButton size="sm" variant="secondary">Agregar bloqueo</SubmitButton>
+        <SubmitButton size="sm" variant="secondary">
+          Agregar bloqueo
+        </SubmitButton>
         <FormMessage state={state} />
       </div>
     </form>

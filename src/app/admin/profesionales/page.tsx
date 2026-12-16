@@ -10,7 +10,11 @@ import { ButtonLink, buttonClass } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ConfirmSubmit } from "@/components/ui/confirm-submit";
 
-export default async function ProfessionalsAdminPage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string }> }) {
+export default async function ProfessionalsAdminPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ ok?: string; error?: string }>;
+}) {
   await requireAdmin();
   const sp = await searchParams;
   const admins = await prisma.user.findMany({
@@ -54,31 +58,47 @@ export default async function ProfessionalsAdminPage({ searchParams }: { searchP
                 <Avatar name={p.name} src={p.photoUrl} size={56} />
                 <div className="min-w-0 flex-1 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <Link href={`/admin/profesionales/${p.id}`} className="font-medium hover:text-primary">{p.name}</Link>
+                    <Link href={`/admin/profesionales/${p.id}`} className="font-medium hover:text-primary">
+                      {p.name}
+                    </Link>
                     <Badge tone={p.active ? "primary" : "muted"}>{p.active ? "Activo" : "Inactivo"}</Badge>
                   </div>
-                  <p className="text-sm text-muted">{p.license} · {p.specialty}</p>
                   <p className="text-sm text-muted">
-                    {days.length ? `Atiende: ${days.map((d) => WEEKDAYS[d]!.slice(0, 3)).join(", ")}` : "Sin horarios cargados"}
+                    {p.license} · {p.specialty}
+                  </p>
+                  <p className="text-sm text-muted">
+                    {days.length
+                      ? `Atiende: ${days.map((d) => WEEKDAYS[d].slice(0, 3)).join(", ")}`
+                      : "Sin horarios cargados"}
                     {p.user ? ` · Acceso: ${p.user.email}` : ""}
                   </p>
                   <div className="flex flex-wrap gap-1 pt-1">
                     {p.services.map((s) => (
-                      <span key={s.serviceId} className="rounded-full bg-sunken px-2 py-0.5 text-xs text-muted">{s.service.name}</span>
+                      <span key={s.serviceId} className="rounded-full bg-sunken px-2 py-0.5 text-xs text-muted">
+                        {s.service.name}
+                      </span>
                     ))}
                   </div>
                 </div>
               </div>
               <div className="mt-4 flex flex-wrap justify-end gap-1.5 border-t border-line pt-4">
-                <Link href={`/admin/profesionales/${p.id}/horarios`} className={buttonClass("secondary", "sm")}>Horarios y bloqueos</Link>
-                <Link href={`/admin/profesionales/${p.id}`} className={buttonClass("ghost", "sm")}>Editar</Link>
+                <Link href={`/admin/profesionales/${p.id}/horarios`} className={buttonClass("secondary", "sm")}>
+                  Horarios y bloqueos
+                </Link>
+                <Link href={`/admin/profesionales/${p.id}`} className={buttonClass("ghost", "sm")}>
+                  Editar
+                </Link>
                 <form action={toggleProfessional}>
                   <input type="hidden" name="id" value={p.id} />
                   <button className={buttonClass("ghost", "sm")}>{p.active ? "Desactivar" : "Activar"}</button>
                 </form>
                 <form action={deleteProfessional}>
                   <input type="hidden" name="id" value={p.id} />
-                  <ConfirmSubmit message={`¿Eliminar a ${p.name}? Se borran sus horarios y su acceso al panel. Los turnos ya atendidos se conservan en el historial.`} variant="danger" size="sm">
+                  <ConfirmSubmit
+                    message={`¿Eliminar a ${p.name}? Se borran sus horarios y su acceso al panel. Los turnos ya atendidos se conservan en el historial.`}
+                    variant="danger"
+                    size="sm"
+                  >
                     Eliminar
                   </ConfirmSubmit>
                 </form>
@@ -91,8 +111,8 @@ export default async function ProfessionalsAdminPage({ searchParams }: { searchP
       <section className="mt-10">
         <h2 className="mb-1 text-xl">Cuentas con acceso al panel</h2>
         <p className="mb-4 text-sm text-muted">
-          Todas comparten los mismos permisos de administración. Para dar o quitar acceso a un profesional,
-          editá su perfil.
+          Todas comparten los mismos permisos de administración. Para dar o quitar acceso a un profesional, editá su
+          perfil.
         </p>
         <Card className="divide-y divide-line">
           {admins.map((u) => (
@@ -102,7 +122,10 @@ export default async function ProfessionalsAdminPage({ searchParams }: { searchP
                 <p className="text-sm text-muted">{u.email}</p>
               </div>
               {u.professional ? (
-                <Link href={`/admin/profesionales/${u.professional.id}`} className="text-sm text-primary hover:underline">
+                <Link
+                  href={`/admin/profesionales/${u.professional.id}`}
+                  className="text-sm text-primary hover:underline"
+                >
                   Profesional: {u.professional.name}
                 </Link>
               ) : (

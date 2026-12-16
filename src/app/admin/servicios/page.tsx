@@ -10,7 +10,11 @@ import { ButtonLink, buttonClass } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ConfirmSubmit } from "@/components/ui/confirm-submit";
 
-export default async function ServicesAdminPage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string }> }) {
+export default async function ServicesAdminPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ ok?: string; error?: string }>;
+}) {
   await requireAdmin();
   const sp = await searchParams;
   const services = await prisma.service.findMany({
@@ -51,8 +55,12 @@ export default async function ServicesAdminPage({ searchParams }: { searchParams
             {services.map((s) => (
               <tr key={s.id} className={s.active ? "" : "text-muted"}>
                 <td className="px-5 py-3.5">
-                  <Link href={`/admin/servicios/${s.id}`} className="font-medium hover:text-primary">{s.name}</Link>
-                  <p className="text-xs text-muted">{s.category} · {s._count.professionals} profesional(es)</p>
+                  <Link href={`/admin/servicios/${s.id}`} className="font-medium hover:text-primary">
+                    {s.name}
+                  </Link>
+                  <p className="text-xs text-muted">
+                    {s.category} · {s._count.professionals} profesional(es)
+                  </p>
                 </td>
                 <td className="px-3 py-3.5">{formatDuration(s.durationMin)}</td>
                 <td className="px-3 py-3.5">{groupFormatLabel(s.capacity)}</td>
@@ -63,14 +71,22 @@ export default async function ServicesAdminPage({ searchParams }: { searchParams
                 </td>
                 <td className="px-5 py-3.5">
                   <div className="flex justify-end gap-1.5">
-                    <Link href={`/admin/servicios/${s.id}`} className={buttonClass("ghost", "sm")}>Editar</Link>
+                    <Link href={`/admin/servicios/${s.id}`} className={buttonClass("ghost", "sm")}>
+                      Editar
+                    </Link>
                     <form action={toggleService}>
                       <input type="hidden" name="id" value={s.id} />
                       <button className={buttonClass("secondary", "sm")}>{s.active ? "Desactivar" : "Activar"}</button>
                     </form>
                     <form action={deleteService}>
                       <input type="hidden" name="id" value={s.id} />
-                      <ConfirmSubmit message={`¿Eliminar "${s.name}"?`} variant="danger" size="sm" disabled={s._count.appointments > 0} title={s._count.appointments > 0 ? "Tiene turnos: desactivalo" : undefined}>
+                      <ConfirmSubmit
+                        message={`¿Eliminar "${s.name}"?`}
+                        variant="danger"
+                        size="sm"
+                        disabled={s._count.appointments > 0}
+                        title={s._count.appointments > 0 ? "Tiene turnos: desactivalo" : undefined}
+                      >
                         Eliminar
                       </ConfirmSubmit>
                     </form>

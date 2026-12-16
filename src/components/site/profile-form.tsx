@@ -9,7 +9,14 @@ export function ProfileForm({
   user,
   insurances,
 }: {
-  user: { name: string; email: string; phone: string | null; insuranceId: string | null; insuranceNumber: string | null; notes: string | null };
+  user: {
+    name: string;
+    email: string;
+    phone: string | null;
+    insuranceId: string | null;
+    insuranceNumber: string | null;
+    notes: string | null;
+  };
   insurances: { id: string; name: string }[];
 }) {
   const [state, action] = useActionState(updateProfile, null);
@@ -37,7 +44,11 @@ export function ProfileForm({
       <Field label="Nº de afiliado" className="sm:col-span-2">
         <Input name="insuranceNumber" defaultValue={user.insuranceNumber ?? ""} />
       </Field>
-      <Field label="Notas y preferencias" hint="Ej.: horarios que te quedan cómodos, alergias, indicaciones médicas." className="sm:col-span-2">
+      <Field
+        label="Notas y preferencias"
+        hint="Ej.: horarios que te quedan cómodos, alergias, indicaciones médicas."
+        className="sm:col-span-2"
+      >
         <Textarea name="notes" defaultValue={user.notes ?? ""} />
       </Field>
       <div className="flex items-center gap-4 sm:col-span-2">

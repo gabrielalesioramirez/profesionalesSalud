@@ -7,11 +7,18 @@ import { headers } from "next/headers";
 import { z } from "zod";
 import { audit } from "@/lib/audit";
 import { prisma } from "@/lib/db";
+import { textField } from "@/lib/form";
 import { getCurrentUser, isAdmin } from "@/lib/session";
 import { BookingError, canPatientChange, createAppointment } from "@/lib/booking";
 import { logError } from "@/lib/log";
 import { notify } from "@/lib/notifications";
-import { closeWaitlistOnBooking, newConfirmToken, offerReleasedSlot, OPEN_PER_EMAIL, WAITLIST_UNCLOSED } from "@/lib/waitlist";
+import {
+  closeWaitlistOnBooking,
+  newConfirmToken,
+  offerReleasedSlot,
+  OPEN_PER_EMAIL,
+  WAITLIST_UNCLOSED,
+} from "@/lib/waitlist";
 import { isDateKey, isTimeKey, zonedDate } from "@/lib/time";
 import type { FormState } from "@/actions/auth";
 import { clientIp, limit, LIMITS, tooManyMessage } from "@/lib/rate-limit";
@@ -61,9 +68,7 @@ export async function bookAppointment(_: FormState, formData: FormData): Promise
     }
   }
 
-  const insurance = d.insuranceId
-    ? await prisma.insurance.findUnique({ where: { id: d.insuranceId } })
-    : null;
+  const insurance = d.insuranceId ? await prisma.insurance.findUnique({ where: { id: d.insuranceId } }) : null;
 
   // Guardamos los datos de contacto/cobertura en el perfil para la próxima vez.
   await prisma.user.update({
@@ -123,7 +128,7 @@ export async function bookAppointment(_: FormState, formData: FormData): Promise
 export async function cancelOwnAppointment(formData: FormData) {
   const user = await getCurrentUser();
   if (!user) redirect("/ingresar");
-  const id = String(formData.get("appointmentId") ?? "");
+  const id = textField(formData, "appointmentId");
   const appt = await prisma.appointment.findUnique({ where: { id } });
   if (!appt || appt.patientId !== user.id) redirect("/mis-turnos");
   if (!canPatientChange(appt)) redirect("/mis-turnos?error=politica");

@@ -102,7 +102,10 @@ export default async function HomePage() {
                 alt={`Interior de ${clinicConfig.name}`}
                 className="absolute inset-0 h-full w-full object-cover"
               />
-              <div className="absolute inset-0 bg-gradient-to-r from-primary-hover/40 to-transparent lg:from-primary-hover/60" aria-hidden />
+              <div
+                className="absolute inset-0 bg-gradient-to-r from-primary-hover/40 to-transparent lg:from-primary-hover/60"
+                aria-hidden
+              />
               <div className="absolute bottom-5 left-5 right-5 rounded-2xl bg-surface/95 px-5 py-4 text-ink shadow-lg backdrop-blur sm:right-auto">
                 <p className="text-xs font-semibold uppercase tracking-[0.12em] text-primary">Atención</p>
                 {contact.hours.map((h) => (
@@ -115,7 +118,10 @@ export default async function HomePage() {
           </div>
           <dl className="grid grid-cols-3 border-t border-white/10">
             {stats.map((s) => (
-              <div key={s.label} className="px-5 py-5 text-center sm:px-12 sm:text-left [&+&]:border-l [&+&]:border-white/10">
+              <div
+                key={s.label}
+                className="px-5 py-5 text-center sm:px-12 sm:text-left [&+&]:border-l [&+&]:border-white/10"
+              >
                 <dt className="sr-only">{s.label}</dt>
                 <dd>
                   <span className="font-serif text-3xl">{s.value}</span>{" "}
@@ -172,7 +178,9 @@ export default async function HomePage() {
                   >
                     {initials(p.name)}
                   </span>
-                  <p className="relative text-xs font-semibold uppercase tracking-[0.14em] text-white/65">{p.specialty}</p>
+                  <p className="relative text-xs font-semibold uppercase tracking-[0.14em] text-white/65">
+                    {p.specialty}
+                  </p>
                   <h3 className="relative mt-2 text-2xl">{p.name}</h3>
                   <p className="relative mt-1 text-sm text-white/70">
                     {p.title} · <span className="whitespace-nowrap">{p.license}</span>
@@ -201,7 +209,10 @@ export default async function HomePage() {
                     {p.services
                       .filter((ps) => ps.service.active)
                       .map((ps) => (
-                        <span key={ps.serviceId} className="rounded-full bg-primary-soft px-2.5 py-1 text-xs text-primary-hover">
+                        <span
+                          key={ps.serviceId}
+                          className="rounded-full bg-primary-soft px-2.5 py-1 text-xs text-primary-hover"
+                        >
                           {ps.service.name}
                         </span>
                       ))}
@@ -231,7 +242,10 @@ export default async function HomePage() {
             />
             <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
               {gallery.map((g, i) => (
-                <figure key={g.id} className={`reveal group relative overflow-hidden rounded-2xl ${i === 0 ? "md:col-span-2 md:row-span-2" : ""}`}>
+                <figure
+                  key={g.id}
+                  className={`reveal group relative overflow-hidden rounded-2xl ${i === 0 ? "md:col-span-2 md:row-span-2" : ""}`}
+                >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={g.url}
@@ -276,7 +290,10 @@ export default async function HomePage() {
               <details key={f.q} className="group px-6 py-5">
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-medium">
                   {f.q}
-                  <span className="grid size-7 shrink-0 place-items-center rounded-full bg-primary-soft text-lg leading-none text-primary transition-transform group-open:rotate-45 group-open:bg-primary group-open:text-white" aria-hidden>
+                  <span
+                    className="grid size-7 shrink-0 place-items-center rounded-full bg-primary-soft text-lg leading-none text-primary transition-transform group-open:rotate-45 group-open:bg-primary group-open:text-white"
+                    aria-hidden
+                  >
                     +
                   </span>
                 </summary>
@@ -295,12 +312,16 @@ export default async function HomePage() {
             <dl className="space-y-4 text-[15px]">
               <div>
                 <dt className="text-sm text-muted">Dirección</dt>
-                <dd>{contact.address}, {contact.city}</dd>
+                <dd>
+                  {contact.address}, {contact.city}
+                </dd>
               </div>
               <div>
                 <dt className="text-sm text-muted">Horarios</dt>
                 {contact.hours.map((h) => (
-                  <dd key={h.days}>{h.days}: {h.time}</dd>
+                  <dd key={h.days}>
+                    {h.days}: {h.time}
+                  </dd>
                 ))}
               </div>
               <div>
@@ -339,7 +360,10 @@ export default async function HomePage() {
               <h2 className="text-3xl">¿Empezamos?</h2>
               <p className="text-white/80">Elegí tratamiento, profesional y horario. Te confirmamos al instante.</p>
             </div>
-            <Link href="/reservar" className="inline-flex h-12 shrink-0 items-center whitespace-nowrap rounded-full bg-surface px-7 font-medium text-ink hover:bg-white">
+            <Link
+              href="/reservar"
+              className="inline-flex h-12 shrink-0 items-center whitespace-nowrap rounded-full bg-surface px-7 font-medium text-ink hover:bg-white"
+            >
               Reservar turno
             </Link>
           </div>

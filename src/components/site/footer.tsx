@@ -13,15 +13,41 @@ export function SiteFooter() {
         </div>
         <div className="space-y-1">
           <p className="font-medium text-ink">Contacto</p>
-          <p>{c.address}, {c.city}</p>
-          <p><a className="hover:text-ink" href={`tel:${c.phone.replace(/\s/g, "")}`}>{c.phone}</a></p>
-          <p><a className="hover:text-ink" href={`mailto:${c.email}`}>{c.email}</a></p>
+          <p>
+            {c.address}, {c.city}
+          </p>
+          <p>
+            <a className="hover:text-ink" href={`tel:${c.phone.replace(/\s/g, "")}`}>
+              {c.phone}
+            </a>
+          </p>
+          <p>
+            <a className="hover:text-ink" href={`mailto:${c.email}`}>
+              {c.email}
+            </a>
+          </p>
         </div>
         <div className="space-y-1">
           <p className="font-medium text-ink">Accesos</p>
-          <p><Link className="hover:text-ink" href="/reservar">Reservar turno</Link></p>
-          <p><Link className="hover:text-ink" href="/mis-turnos">Mis turnos</Link></p>
-          <p><a className="hover:text-ink" href={whatsappLink()} target="_blank" rel="noreferrer">WhatsApp</a> · <a className="hover:text-ink" href={c.instagram} target="_blank" rel="noreferrer">Instagram</a></p>
+          <p>
+            <Link className="hover:text-ink" href="/reservar">
+              Reservar turno
+            </Link>
+          </p>
+          <p>
+            <Link className="hover:text-ink" href="/mis-turnos">
+              Mis turnos
+            </Link>
+          </p>
+          <p>
+            <a className="hover:text-ink" href={whatsappLink()} target="_blank" rel="noreferrer">
+              WhatsApp
+            </a>{" "}
+            ·{" "}
+            <a className="hover:text-ink" href={c.instagram} target="_blank" rel="noreferrer">
+              Instagram
+            </a>
+          </p>
         </div>
       </div>
       <div className="container-page border-t border-line py-5 text-xs text-muted">

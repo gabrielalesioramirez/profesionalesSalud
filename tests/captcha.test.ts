@@ -38,7 +38,12 @@ describe("captcha Turnstile", () => {
 
   it("si Cloudflare no responde, rechaza", async () => {
     const { verifyCaptcha } = await load(true);
-    vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("sin red"); }));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        throw new Error("sin red");
+      }),
+    );
     expect(await verifyCaptcha(form({ "cf-turnstile-response": "tok" }), "1.1.1.1")).toBe(false);
   });
 });

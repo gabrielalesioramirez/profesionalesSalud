@@ -66,14 +66,20 @@ export async function sendEmail(msg: Email): Promise<SendResult> {
   }
 }
 
-/** Normaliza un teléfono argentino al formato que espera WhatsApp (54 9 + área + número). */
+/**
+ * Normaliza un teléfono argentino al formato que espera WhatsApp (54 9 + área + número).
+ * Admite el 0 de larga distancia y el 15 de los celulares. Un número con "+" de otro país queda igual.
+ */
 export function toWhatsAppNumber(phone: string) {
   let d = phone.replace(/\D/g, "");
-  if (d.startsWith("00")) d = d.slice(2);
-  if (d.startsWith("0")) d = d.slice(1); // 0351… → 351…
-  if (!d.startsWith("54")) d = `54${d}`;
-  if (!d.startsWith("549")) d = `549${d.slice(2)}`; // los celulares llevan el 9
-  return d;
+  const international = phone.trim().startsWith("+") || d.startsWith("00");
+  d = d.replace(/^00/, "");
+  if (international && !d.startsWith("54")) return d;
+  // Ningún código de área empieza con 54 ni con 9: son el país y el prefijo de celular.
+  d = d.replace(/^54/, "").replace(/^9/, "").replace(/^0/, "");
+  // Área + número son siempre 10 dígitos. Con 12, sobra el 15 que va después del área (2 a 4 dígitos).
+  if (d.length === 12) d = d.replace(/^(11|[23]\d{2}|[23]\d{3})15/, "$1");
+  return `549${d}`;
 }
 
 /**
@@ -93,21 +99,24 @@ export async function sendWhatsAppTemplate(msg: {
     return { status: "SKIPPED" };
   }
   try {
-    const res = await fetch(`https://graph.facebook.com/${env.WHATSAPP_API_VERSION}/${env.WHATSAPP_PHONE_NUMBER_ID}/messages`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${env.WHATSAPP_TOKEN}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        messaging_product: "whatsapp",
-        recipient_type: "individual",
-        to: toWhatsAppNumber(msg.to),
-        type: "template",
-        template: {
-          name: msg.template,
-          language: { code: env.WHATSAPP_TEMPLATE_LANG },
-          components: [{ type: "body", parameters: msg.params.map((text) => ({ type: "text", text })) }],
-        },
-      }),
-    });
+    const res = await fetch(
+      `https://graph.facebook.com/${env.WHATSAPP_API_VERSION}/${env.WHATSAPP_PHONE_NUMBER_ID}/messages`,
+      {
+        method: "POST",
+        headers: { Authorization: `Bearer ${env.WHATSAPP_TOKEN}`, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          messaging_product: "whatsapp",
+          recipient_type: "individual",
+          to: toWhatsAppNumber(msg.to),
+          type: "template",
+          template: {
+            name: msg.template,
+            language: { code: env.WHATSAPP_TEMPLATE_LANG },
+            components: [{ type: "body", parameters: msg.params.map((text) => ({ type: "text", text })) }],
+          },
+        }),
+      },
+    );
     if (!res.ok) {
       const body = await res.text();
       await logError("whatsapp", new Error(`${res.status}: ${body.slice(0, 300)}`));

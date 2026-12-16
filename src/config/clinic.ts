@@ -31,8 +31,7 @@ export const clinicConfig = {
 
   map: {
     // Google Maps → Compartir → Insertar un mapa → copiar el src del iframe.
-    embedUrl:
-      "https://www.google.com/maps?q=Av.+Hip%C3%B3lito+Yrigoyen+482,+C%C3%B3rdoba&output=embed",
+    embedUrl: "https://www.google.com/maps?q=Av.+Hip%C3%B3lito+Yrigoyen+482,+C%C3%B3rdoba&output=embed",
     link: "https://maps.google.com/?q=Av.+Hipólito+Yrigoyen+482,+Córdoba",
     howToArrive:
       "A dos cuadras de Plaza España. Líneas de colectivo 10, 19 y 50. Estacionamiento medido sobre la avenida.",
@@ -78,13 +77,8 @@ export const clinicConfig = {
     title: "Un lugar para recuperar el movimiento y la calma",
     subtitle:
       "Kinesiología, psicología y terapias corporales con profesionales que te conocen por tu nombre. Reservá tu turno en línea en menos de un minuto.",
-    image:
-      "https://images.unsplash.com/photo-1519824145371-296894a0daa9?auto=format&fit=crop&w=1400&q=80",
-    highlights: [
-      "Profesionales matriculados",
-      "Obras sociales y prepagas",
-      "Turnos presenciales y online",
-    ],
+    image: "https://images.unsplash.com/photo-1519824145371-296894a0daa9?auto=format&fit=crop&w=1400&q=80",
+    highlights: ["Profesionales matriculados", "Obras sociales y prepagas", "Turnos presenciales y online"],
   },
 
   faqs: [

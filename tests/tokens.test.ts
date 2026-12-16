@@ -16,8 +16,8 @@ describe("tokens de un solo uso", () => {
     expect(raw).toBeTruthy();
     const rows = await prisma.verificationToken.findMany();
     expect(rows).toHaveLength(1);
-    expect(rows[0]!.tokenHash).toBe(hashToken(raw!));
-    expect(rows[0]!.tokenHash).not.toContain(raw!);
+    expect(rows[0].tokenHash).toBe(hashToken(raw!));
+    expect(rows[0].tokenHash).not.toContain(raw!);
   });
 
   it("el de verificación vence a las 24 h y el de contraseña a la hora", async () => {

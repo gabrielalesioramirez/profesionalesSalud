@@ -56,8 +56,18 @@ export function ProfessionalForm({
         <div className="flex flex-wrap items-center gap-4">
           <Avatar name={professional?.name ?? "?"} src={professional?.photoUrl} size={64} />
           <div className="grid flex-1 gap-3 sm:grid-cols-2">
-            <Input name="photo" type="file" accept="image/jpeg,image/png,image/webp,image/avif" aria-label="Subir foto" />
-            <Input name="photoUrl" defaultValue={professional?.photoUrl ?? ""} placeholder="…o pegá una URL de imagen" aria-label="URL de la foto" />
+            <Input
+              name="photo"
+              type="file"
+              accept="image/jpeg,image/png,image/webp,image/avif"
+              aria-label="Subir foto"
+            />
+            <Input
+              name="photoUrl"
+              defaultValue={professional?.photoUrl ?? ""}
+              placeholder="…o pegá una URL de imagen"
+              aria-label="URL de la foto"
+            />
           </div>
         </div>
       </div>
@@ -76,7 +86,12 @@ export function ProfessionalForm({
                     name="serviceIds"
                     value={s.id}
                     defaultChecked={selected.has(s.id)}
-                    label={<>{s.name}{!s.active && <span className="text-muted"> (inactivo)</span>}</>}
+                    label={
+                      <>
+                        {s.name}
+                        {!s.active && <span className="text-muted"> (inactivo)</span>}
+                      </>
+                    }
                   />
                 ))}
             </div>
@@ -89,15 +104,23 @@ export function ProfessionalForm({
         <p className="text-sm sm:col-span-2">
           <span className="font-medium">Acceso a la cuenta de administración (opcional).</span>{" "}
           <span className="text-muted">
-            Con un email de acceso, el profesional entra al panel con los mismos permisos que la administración
-            (agenda de todos, servicios y horarios). Las cuentas con acceso no pueden reservar turnos como
-            pacientes. Dejá el email vacío para quitarle el acceso.
+            Con un email de acceso, el profesional entra al panel con los mismos permisos que la administración (agenda
+            de todos, servicios y horarios). Las cuentas con acceso no pueden reservar turnos como pacientes. Dejá el
+            email vacío para quitarle el acceso.
           </span>
         </p>
         <Field label="Email de acceso" error={e.loginEmail}>
           <Input name="loginEmail" type="email" defaultValue={professional?.user?.email ?? ""} autoComplete="off" />
         </Field>
-        <Field label="Contraseña" error={e.loginPassword} hint={professional?.user ? "Dejar vacío para no cambiarla. Al cambiarla se cierran sus sesiones." : "Obligatoria si la cuenta es nueva o si el email existe sin verificar."}>
+        <Field
+          label="Contraseña"
+          error={e.loginPassword}
+          hint={
+            professional?.user
+              ? "Dejar vacío para no cambiarla. Al cambiarla se cierran sus sesiones."
+              : "Obligatoria si la cuenta es nueva o si el email existe sin verificar."
+          }
+        >
           <Input name="loginPassword" type="password" autoComplete="new-password" />
         </Field>
       </fieldset>

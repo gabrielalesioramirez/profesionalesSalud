@@ -99,7 +99,8 @@ export async function resendVerification(_: FormState): Promise<FormState> {
   const rl = await limit(`resend:${clientIp(await headers())}:${user.id}`, LIMITS.resendVerification);
   if (!rl.ok) return { ok: false, message: tooManyMessage(rl.retryAfterSec) };
   const sent = await sendVerificationEmail(user);
-  if (!sent) return { ok: false, message: "Ya te enviamos un email hace instantes. Esperá un minuto antes de pedir otro." };
+  if (!sent)
+    return { ok: false, message: "Ya te enviamos un email hace instantes. Esperá un minuto antes de pedir otro." };
   return { ok: true, message: `Te enviamos un email a ${user.email}. Revisá también la carpeta de spam.` };
 }
 

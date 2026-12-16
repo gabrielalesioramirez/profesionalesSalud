@@ -54,14 +54,19 @@ export default async function MyAppointmentsPage({ searchParams }: { searchParam
         <Card className="mb-6 flex flex-col gap-4 border-accent/30 bg-accent/8 p-5 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <p className="font-medium">Confirmá tu email para poder reservar</p>
-            <p className="mt-1 text-sm text-muted">Te mandamos un enlace a {user.email}. Si no te llegó, revisá spam o pedí otro.</p>
+            <p className="mt-1 text-sm text-muted">
+              Te mandamos un enlace a {user.email}. Si no te llegó, revisá spam o pedí otro.
+            </p>
           </div>
           <ResendVerificationButton />
         </Card>
       )}
 
       {highlight && (
-        <div role="status" className="mb-6 rounded-2xl border border-primary/30 bg-primary-soft px-5 py-4 text-primary-hover">
+        <div
+          role="status"
+          className="mb-6 rounded-2xl border border-primary/30 bg-primary-soft px-5 py-4 text-primary-hover"
+        >
           <p className="font-medium">{sp.reprogramado ? "¡Turno reprogramado!" : "¡Turno reservado!"}</p>
           <p className="text-sm">
             {clinicConfig.booking.autoConfirm
@@ -72,7 +77,9 @@ export default async function MyAppointmentsPage({ searchParams }: { searchParam
         </div>
       )}
       {sp.cancelado && (
-        <p role="status" className="mb-6 rounded-2xl bg-sunken px-5 py-4 text-sm">El turno fue cancelado.</p>
+        <p role="status" className="mb-6 rounded-2xl bg-sunken px-5 py-4 text-sm">
+          El turno fue cancelado.
+        </p>
       )}
       {sp.error === "politica" && (
         <p role="alert" className="mb-6 rounded-2xl bg-danger/8 px-5 py-4 text-sm text-danger">
@@ -105,8 +112,7 @@ export default async function MyAppointmentsPage({ searchParams }: { searchParam
                       </div>
                       <p className="first-letter:uppercase">{formatDateTime(a.start)}</p>
                       <p className="text-sm text-muted">
-                        {a.professional.name} · {formatDuration(a.service.durationMin)} ·{" "}
-                        {MODALITY_LABEL[a.modality]}
+                        {a.professional.name} · {formatDuration(a.service.durationMin)} · {MODALITY_LABEL[a.modality]}
                         {a.coverage ? ` · ${a.coverage}` : ""}
                       </p>
                     </div>
@@ -116,7 +122,12 @@ export default async function MyAppointmentsPage({ searchParams }: { searchParam
                   <a href={`/api/turnos/${a.id}/ics`} className={buttonClass("secondary", "sm")}>
                     Descargar .ics
                   </a>
-                  <a href={googleCalendarUrl(event)} target="_blank" rel="noreferrer" className={buttonClass("secondary", "sm")}>
+                  <a
+                    href={googleCalendarUrl(event)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className={buttonClass("secondary", "sm")}
+                  >
                     Google Calendar
                   </a>
                   <span className="flex-1" />

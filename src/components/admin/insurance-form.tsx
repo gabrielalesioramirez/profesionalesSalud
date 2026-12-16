@@ -18,7 +18,9 @@ export function InsuranceForm({ insurance, onDoneHref }: { insurance?: Insurance
       <Field label="Tipo">
         <Select name="kind" defaultValue={insurance?.kind ?? "OBRA_SOCIAL"}>
           {INSURANCE_KINDS.map((k) => (
-            <option key={k} value={k}>{INSURANCE_KIND_LABEL[k]}</option>
+            <option key={k} value={k}>
+              {INSURANCE_KIND_LABEL[k]}
+            </option>
           ))}
         </Select>
       </Field>
@@ -28,7 +30,11 @@ export function InsuranceForm({ insurance, onDoneHref }: { insurance?: Insurance
       <div className="flex flex-wrap items-center gap-4 sm:col-span-2">
         <Checkbox name="active" label="Habilitada" defaultChecked={insurance?.active ?? true} />
         <SubmitButton size="sm">{insurance ? "Guardar" : "Agregar cobertura"}</SubmitButton>
-        {onDoneHref && state?.ok && <a href={onDoneHref} className="text-sm text-primary hover:underline">Cerrar</a>}
+        {onDoneHref && state?.ok && (
+          <a href={onDoneHref} className="text-sm text-primary hover:underline">
+            Cerrar
+          </a>
+        )}
         <FormMessage state={state} />
       </div>
     </form>

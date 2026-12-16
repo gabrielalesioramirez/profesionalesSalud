@@ -6,6 +6,7 @@ import type { Role } from "@prisma/client";
 import { z } from "zod";
 import { audit } from "@/lib/audit";
 import { prisma } from "@/lib/db";
+import { textField } from "@/lib/form";
 import { hashPassword } from "@/lib/password";
 import { requireAdmin, revokeSessions } from "@/lib/session";
 import { ACTIVE_WAITLIST } from "@/lib/waitlist";
@@ -77,7 +78,8 @@ async function grantAccessToExisting(
     return { ok: false, message: msg, errors: { loginEmail: "Tiene turnos como paciente." } };
   }
   if (!existing.emailVerified && !loginPassword) {
-    const msg = "Esa cuenta existe pero su email no está verificado. Definí una contraseña nueva: la anterior se descarta.";
+    const msg =
+      "Esa cuenta existe pero su email no está verificado. Definí una contraseña nueva: la anterior se descarta.";
     return { ok: false, message: msg, errors: { loginPassword: "Requerida para esta cuenta." } };
   }
   await prisma.$transaction([
@@ -163,7 +165,11 @@ export async function saveProfessional(_: FormState, formData: FormData): Promis
       userId = existing.id;
     } else {
       if (!loginPassword) {
-        return { ok: false, message: "Definí una contraseña inicial para la nueva cuenta.", errors: { loginPassword: "Requerida." } };
+        return {
+          ok: false,
+          message: "Definí una contraseña inicial para la nueva cuenta.",
+          errors: { loginPassword: "Requerida." },
+        };
       }
       const passwordHash = await hashPassword(loginPassword);
       userId = await prisma.$transaction(async (tx) => {
@@ -212,7 +218,7 @@ export async function saveProfessional(_: FormState, formData: FormData): Promis
 
 export async function toggleProfessional(formData: FormData) {
   await requireAdmin();
-  const id = String(formData.get("id"));
+  const id = textField(formData, "id");
   const p = await prisma.professional.findFirstOrThrow({ where: { id, deletedAt: null } });
   await prisma.professional.update({ where: { id }, data: { active: !p.active } });
   revalidatePath("/", "layout");
@@ -224,7 +230,7 @@ export async function toggleProfessional(formData: FormData) {
  */
 export async function deleteProfessional(formData: FormData) {
   const me = await requireAdmin();
-  const id = String(formData.get("id"));
+  const id = textField(formData, "id");
   const pro = await prisma.professional.findFirstOrThrow({ where: { id, deletedAt: null } });
   const upcoming = await prisma.appointment.count({
     where: { professionalId: id, status: { in: ["PENDING", "CONFIRMED"] }, end: { gt: new Date() } },

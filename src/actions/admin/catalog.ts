@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { audit } from "@/lib/audit";
 import { prisma } from "@/lib/db";
+import { textField } from "@/lib/form";
 import { requireAdmin } from "@/lib/session";
 import { saveUpload } from "@/lib/uploads";
 import { offerNextSlotToEntry } from "@/lib/waitlist";
@@ -36,7 +37,7 @@ export async function saveInsurance(_: FormState, formData: FormData): Promise<F
 export async function deleteInsurance(formData: FormData) {
   const me = await requireAdmin();
   await prisma.$transaction(async (tx) => {
-    const { id, name } = await tx.insurance.delete({ where: { id: String(formData.get("id")) } });
+    const { id, name } = await tx.insurance.delete({ where: { id: textField(formData, "id") } });
     await audit(tx, { actorId: me.id, action: "DELETED", entity: "Insurance", entityId: id, data: { name } });
   });
   revalidatePath("/", "layout");
@@ -70,7 +71,7 @@ export async function addGalleryImage(_: FormState, formData: FormData): Promise
 
 export async function updateGalleryImage(formData: FormData) {
   await requireAdmin();
-  const id = String(formData.get("id"));
+  const id = textField(formData, "id");
   const parsed = gallerySchema.omit({ url: true }).parse(Object.fromEntries(formData));
   await prisma.galleryImage.update({ where: { id }, data: parsed });
   revalidatePath("/", "layout");
@@ -79,8 +80,14 @@ export async function updateGalleryImage(formData: FormData) {
 export async function deleteGalleryImage(formData: FormData) {
   const me = await requireAdmin();
   await prisma.$transaction(async (tx) => {
-    const { id, caption } = await tx.galleryImage.delete({ where: { id: String(formData.get("id")) } });
-    await audit(tx, { actorId: me.id, action: "DELETED", entity: "GalleryImage", entityId: id, data: { name: caption } });
+    const { id, caption } = await tx.galleryImage.delete({ where: { id: textField(formData, "id") } });
+    await audit(tx, {
+      actorId: me.id,
+      action: "DELETED",
+      entity: "GalleryImage",
+      entityId: id,
+      data: { name: caption },
+    });
   });
   revalidatePath("/", "layout");
 }
@@ -89,7 +96,7 @@ export async function deleteGalleryImage(formData: FormData) {
 export async function setWaitlistStatus(formData: FormData) {
   const me = await requireAdmin();
   const status = z.enum(WAITLIST_STATUSES).parse(formData.get("status"));
-  const id = String(formData.get("id"));
+  const id = textField(formData, "id");
   const entry = await prisma.waitlistEntry.findUniqueOrThrow({ where: { id } });
   // Reabrir un pedido que nunca confirmó su email no lo habilita para recibir avisos.
   const next = status !== "CLOSED" && entry.confirmTokenHash ? "PENDING_CONFIRMATION" : status;
@@ -112,7 +119,7 @@ export async function setWaitlistStatus(formData: FormData) {
 /** Aviso manual: ofrece al pedido el próximo turno libre por email y WhatsApp. */
 export async function offerToWaitlistEntry(_: FormState, formData: FormData): Promise<FormState> {
   await requireAdmin();
-  const result = await offerNextSlotToEntry(String(formData.get("id")));
+  const result = await offerNextSlotToEntry(textField(formData, "id"));
   revalidatePath("/admin", "layout");
   return result;
 }
@@ -120,7 +127,7 @@ export async function offerToWaitlistEntry(_: FormState, formData: FormData): Pr
 export async function deleteWaitlistEntry(formData: FormData) {
   const me = await requireAdmin();
   await prisma.$transaction(async (tx) => {
-    const { id, status } = await tx.waitlistEntry.delete({ where: { id: String(formData.get("id")) } });
+    const { id, status } = await tx.waitlistEntry.delete({ where: { id: textField(formData, "id") } });
     await audit(tx, { actorId: me.id, action: "DELETED", entity: "WaitlistEntry", entityId: id, data: { status } });
   });
   revalidatePath("/admin/lista-espera");

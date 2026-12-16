@@ -36,7 +36,10 @@ export function ConfirmForm(p: Props) {
               { v: "IN_PERSON", l: "Presencial" },
               { v: "ONLINE", l: "Online (videollamada)" },
             ].map((o, i) => (
-              <label key={o.v} className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-line bg-surface px-4 py-3 text-[15px] has-[:checked]:border-primary has-[:checked]:bg-primary-soft">
+              <label
+                key={o.v}
+                className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-line bg-surface px-4 py-3 text-[15px] has-[:checked]:border-primary has-[:checked]:bg-primary-soft"
+              >
                 <input type="radio" name="modality" value={o.v} defaultChecked={i === 0} className="accent-primary" />
                 {o.l}
               </label>

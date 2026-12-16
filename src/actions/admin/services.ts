@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { audit } from "@/lib/audit";
 import { prisma } from "@/lib/db";
+import { textField } from "@/lib/form";
 import { requireAdmin } from "@/lib/session";
 import { MODALITIES } from "@/lib/constants";
 import { slugify } from "@/lib/format";
@@ -49,7 +50,7 @@ export async function saveService(_: FormState, formData: FormData): Promise<For
 
 export async function toggleService(formData: FormData) {
   await requireAdmin();
-  const id = String(formData.get("id"));
+  const id = textField(formData, "id");
   const svc = await prisma.service.findUniqueOrThrow({ where: { id } });
   await prisma.service.update({ where: { id }, data: { active: !svc.active } });
   revalidatePath("/", "layout");
@@ -57,7 +58,7 @@ export async function toggleService(formData: FormData) {
 
 export async function deleteService(formData: FormData) {
   const me = await requireAdmin();
-  const id = String(formData.get("id"));
+  const id = textField(formData, "id");
   const count = await prisma.appointment.count({ where: { serviceId: id } });
   if (count > 0) redirect("/admin/servicios?error=con-turnos");
   await prisma.$transaction(async (tx) => {

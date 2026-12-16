@@ -6,7 +6,11 @@ import { LoginForm } from "@/components/auth/login-form";
 
 export const metadata = { title: "Ingresar" };
 
-export default async function LoginPage({ searchParams }: { searchParams: Promise<{ callbackUrl?: string; restablecida?: string }> }) {
+export default async function LoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ callbackUrl?: string; restablecida?: string }>;
+}) {
   const { callbackUrl = "/mis-turnos", restablecida } = await searchParams;
   const safe = callbackUrl.startsWith("/") && !callbackUrl.startsWith("//") ? callbackUrl : "/mis-turnos";
   // Se valida contra la base: una cookie de un usuario borrado no debe redirigir.
@@ -20,7 +24,10 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       footer={
         <>
           ¿No tenés cuenta?{" "}
-          <Link className="font-medium text-primary hover:underline" href={`/registro?callbackUrl=${encodeURIComponent(safe)}`}>
+          <Link
+            className="font-medium text-primary hover:underline"
+            href={`/registro?callbackUrl=${encodeURIComponent(safe)}`}
+          >
             Registrate
           </Link>
         </>

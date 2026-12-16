@@ -23,7 +23,9 @@ export function GalleryForm() {
         <Field label="Categoría">
           <Select name="category" defaultValue="SPACE">
             {GALLERY_CATEGORIES.map((c) => (
-              <option key={c} value={c}>{GALLERY_CATEGORY_LABEL[c]}</option>
+              <option key={c} value={c}>
+                {GALLERY_CATEGORY_LABEL[c]}
+              </option>
             ))}
           </Select>
         </Field>
@@ -31,7 +33,9 @@ export function GalleryForm() {
           <Input name="sortOrder" type="number" defaultValue={0} />
         </Field>
       </div>
-      <SubmitButton size="sm" pendingText="Subiendo…">Agregar imagen</SubmitButton>
+      <SubmitButton size="sm" pendingText="Subiendo…">
+        Agregar imagen
+      </SubmitButton>
       <FormMessage state={state} />
     </form>
   );

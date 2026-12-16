@@ -59,10 +59,19 @@ async function messageFor(event: NotificationEvent, a: Appointment): Promise<Mes
             ics: true,
             ...toAppointments,
           }
-        : { subject: "Tu turno está confirmado", body: "Tu turno quedó confirmado.", note: policy, ics: true, ...toAppointments };
+        : {
+            subject: "Tu turno está confirmado",
+            body: "Tu turno quedó confirmado.",
+            note: policy,
+            ics: true,
+            ...toAppointments,
+          };
 
     case "APPOINTMENT_RESCHEDULED": {
-      const previous = await prisma.appointment.findUnique({ where: { id: event.previousId }, select: { start: true } });
+      const previous = await prisma.appointment.findUnique({
+        where: { id: event.previousId },
+        select: { start: true },
+      });
       const was = previous ? ` Antes era el ${formatDateTime(previous.start)}.` : "";
       const pending = a.status === "PENDING" ? " Te avisamos por email cuando el consultorio lo confirme." : "";
       return {
@@ -94,7 +103,12 @@ async function messageFor(event: NotificationEvent, a: Appointment): Promise<Mes
       switch (event.status) {
         case "CONFIRMED":
           if (!upcoming) return null; // se corrigió el registro de un turno que ya pasó
-          return { subject: "Tu turno está confirmado", body: "El consultorio confirmó tu turno.", note: policy, ...toAppointments };
+          return {
+            subject: "Tu turno está confirmado",
+            body: "El consultorio confirmó tu turno.",
+            note: policy,
+            ...toAppointments,
+          };
         case "COMPLETED":
           return {
             subject: "Gracias por tu visita",
@@ -126,7 +140,13 @@ export async function notify(event: NotificationEvent) {
       subject: `${msg.subject} · ${clinicConfig.name}`,
       ...composeEmail({ name: a.patient.name, details: details(a), link: appUrl(msg.path), ...msg }),
       attachments: msg.ics
-        ? [{ filename: "turno.ics", content: buildIcs(appointmentEvent(a)), contentType: "text/calendar; charset=utf-8; method=PUBLISH" }]
+        ? [
+            {
+              filename: "turno.ics",
+              content: buildIcs(appointmentEvent(a)),
+              contentType: "text/calendar; charset=utf-8; method=PUBLISH",
+            },
+          ]
         : undefined,
     });
   } catch (e) {
@@ -177,11 +197,17 @@ async function sendReminder(a: Appointment): Promise<SendStatus[]> {
  */
 export async function sendDueReminders(now = new Date()) {
   const candidates = await prisma.appointment.findMany({
-    where: { status: "CONFIRMED", reminderSentAt: null, start: { gt: now, lte: new Date(now.getTime() + REMINDER_MS) } },
+    where: {
+      status: "CONFIRMED",
+      reminderSentAt: null,
+      start: { gt: now, lte: new Date(now.getTime() + REMINDER_MS) },
+    },
     include,
     orderBy: { start: "asc" },
   });
-  const due = candidates.filter((a) => a.start.getTime() - a.createdAt.getTime() >= REMINDER_MS).slice(0, REMINDERS_PER_RUN);
+  const due = candidates
+    .filter((a) => a.start.getTime() - a.createdAt.getTime() >= REMINDER_MS)
+    .slice(0, REMINDERS_PER_RUN);
 
   const result = { sent: 0, failed: 0, skipped: 0 };
   for (const a of due) {

@@ -10,7 +10,10 @@ type CalendarEvent = {
 };
 
 function icsDate(d: Date) {
-  return d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+  return d
+    .toISOString()
+    .replace(/[-:]/g, "")
+    .replace(/\.\d{3}/, "");
 }
 
 function escape(text: string) {
@@ -66,9 +69,7 @@ export function appointmentEvent(a: {
     id: a.id,
     title: `${a.service.name} · ${clinicConfig.name}`,
     description: `Turno con ${a.professional.name}.${online ? " Sesión online: el enlace llega por WhatsApp." : ""}\n${clinicConfig.booking.cancellationPolicy}`,
-    location: online
-      ? "Online"
-      : `${clinicConfig.contact.address}, ${clinicConfig.contact.city}`,
+    location: online ? "Online" : `${clinicConfig.contact.address}, ${clinicConfig.contact.city}`,
     start: a.start,
     end: a.end,
   };

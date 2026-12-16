@@ -32,7 +32,9 @@ beforeEach(async () => {
   pending.length = 0;
   current.user = null;
   serviceId = (
-    await prisma.service.create({ data: { name: "Yoga", slug: "yoga", category: "Terapias", description: "x", durationMin: 60 } })
+    await prisma.service.create({
+      data: { name: "Yoga", slug: "yoga", category: "Terapias", description: "x", durationMin: 60 },
+    })
   ).id;
 });
 
@@ -46,7 +48,7 @@ describe("lista de espera sin cuenta", () => {
     expect((await offerNextSlotToEntry(entry.id)).ok).toBe(false);
 
     expect(sent).toHaveLength(1);
-    const token = sent[0]!.text.match(/token=([\w-]+)/)![1]!;
+    const token = sent[0].text.match(/token=([\w-]+)/)![1];
     expect(entry.confirmTokenHash).not.toBe(token);
     expect(await confirmWaitlistEntry(token)).toBe(true);
     expect((await prisma.waitlistEntry.findFirstOrThrow()).status).toBe("OPEN");

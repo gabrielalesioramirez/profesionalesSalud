@@ -129,7 +129,12 @@ async function sendOffer(entryId: string, slot: Slot, trigger: OfferTrigger) {
   const [email, whatsapp] = await Promise.all([
     sendEmail({ to: entry.email, subject: msg.subject, text: msg.text, html: msg.html }),
     entry.phone
-      ? sendWhatsAppTemplate({ to: entry.phone, template: env.WHATSAPP_TEMPLATE, params: msg.whatsappParams, preview: msg.text })
+      ? sendWhatsAppTemplate({
+          to: entry.phone,
+          template: env.WHATSAPP_TEMPLATE,
+          params: msg.whatsappParams,
+          preview: msg.text,
+        })
       : Promise.resolve({ status: "SKIPPED" as const, error: undefined }),
   ]);
 
@@ -209,7 +214,10 @@ export async function offerNextSlotToEntry(entryId: string): Promise<{ ok: boole
 
   const today = todayKey();
   const from = entry.preferredDate && entry.preferredDate > today ? entry.preferredDate : today;
-  const days = Math.max(1, clinicConfig.booking.windowDays + 1 - Math.round((Date.parse(from) - Date.parse(today)) / 86_400_000));
+  const days = Math.max(
+    1,
+    clinicConfig.booking.windowDays + 1 - Math.round((Date.parse(from) - Date.parse(today)) / 86_400_000),
+  );
 
   const options: Slot[] = [];
   for (const professionalId of pros) {
@@ -219,7 +227,10 @@ export async function offerNextSlotToEntry(entryId: string): Promise<{ ok: boole
     }
   }
   if (options.length === 0) {
-    return { ok: false, message: `No hay turnos libres de ${entry.service.name} hasta ${addDays(today, clinicConfig.booking.windowDays)}.` };
+    return {
+      ok: false,
+      message: `No hay turnos libres de ${entry.service.name} hasta ${addDays(today, clinicConfig.booking.windowDays)}.`,
+    };
   }
   options.sort((a, b) => a.start.getTime() - b.start.getTime());
 
@@ -227,10 +238,9 @@ export async function offerNextSlotToEntry(entryId: string): Promise<{ ok: boole
   for (const slot of options) {
     const offer = await sendOffer(entry.id, slot, "MANUAL");
     if (offer) {
-      const channels = [
-        offer.emailStatus === "SENT" && "email",
-        offer.whatsappStatus === "SENT" && "WhatsApp",
-      ].filter(Boolean);
+      const channels = [offer.emailStatus === "SENT" && "email", offer.whatsappStatus === "SENT" && "WhatsApp"].filter(
+        Boolean,
+      );
       return {
         ok: true,
         message: channels.length

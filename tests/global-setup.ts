@@ -13,6 +13,8 @@ export default function setup() {
     });
   } catch (e) {
     const detail = String((e as { stderr?: Buffer }).stderr ?? e);
-    throw new Error(`No se pudo preparar la base de los tests. ¿Está corriendo Postgres? (docker compose up -d --wait)\n${detail}`);
+    throw new Error(
+      `No se pudo preparar la base de los tests. ¿Está corriendo Postgres? (docker compose up -d --wait)\n${detail}`,
+    );
   }
 }

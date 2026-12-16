@@ -14,5 +14,5 @@ it("lo que sale a Sentry no lleva pedido, usuario, emails ni teléfonos", () => 
   expect(out.user).toBeUndefined();
   expect(out.request).toBeUndefined();
   expect(out.message).toBe("falló [email]");
-  expect(out.exception!.values![0]!.value).toBe("550 <[email]> [número] rechazado");
+  expect(out.exception!.values![0].value).toBe("550 <[email]> [número] rechazado");
 });

@@ -17,7 +17,9 @@ export default async function ResetPasswordPage({ searchParams }: { searchParams
         {valid && token ? (
           <>
             <h1 className="text-3xl">Elegí una contraseña nueva</h1>
-            <p className="mb-7 mt-2 text-[15px] text-muted">Al guardarla se cierran las sesiones abiertas en otros dispositivos.</p>
+            <p className="mb-7 mt-2 text-[15px] text-muted">
+              Al guardarla se cierran las sesiones abiertas en otros dispositivos.
+            </p>
             <ResetPasswordForm token={token} />
           </>
         ) : (

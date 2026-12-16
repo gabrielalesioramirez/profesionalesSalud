@@ -78,6 +78,10 @@ export function parseEnv(source: Record<string, string | undefined>): Env {
 // `next build` carga los módulos sin necesitar los secretos (por ejemplo, en una imagen
 // de Docker): ahí se completan con valores de relleno y la validación real corre al arrancar.
 const building = process.env.NEXT_PHASE === "phase-production-build";
-const placeholders = { DATABASE_URL: "postgresql://build", AUTH_SECRET: "x".repeat(32), APP_URL: "http://localhost:3000" };
+const placeholders = {
+  DATABASE_URL: "postgresql://build",
+  AUTH_SECRET: "x".repeat(32),
+  APP_URL: "http://localhost:3000",
+};
 
 export const env = parseEnv(building ? { ...process.env, ...placeholders } : process.env);

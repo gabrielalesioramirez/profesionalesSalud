@@ -130,7 +130,9 @@ export function ServiceCarousel({ services, categories }: { services: CarouselSe
                     className="inline-flex h-10 items-center gap-1.5 rounded-full bg-primary px-4 text-sm font-medium text-white transition-colors hover:bg-primary-hover"
                   >
                     Reservar
-                    <span aria-hidden className="transition-transform group-hover:translate-x-0.5">→</span>
+                    <span aria-hidden className="transition-transform group-hover:translate-x-0.5">
+                      →
+                    </span>
                   </Link>
                 </div>
               </div>

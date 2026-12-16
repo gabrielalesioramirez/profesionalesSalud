@@ -6,7 +6,7 @@ import { form, mockNext, RedirectError, resetDb } from "./helpers";
 mockNext();
 vi.mock("next/server", () => ({ after: () => {} }));
 vi.mock("@/auth", () => ({ auth: async () => null }));
-const me = vi.hoisted(() => ({ id: "", patient: null as unknown }));
+const me = vi.hoisted(() => ({ id: "", patient: null as object | null }));
 vi.mock("@/lib/session", async (orig) => ({
   ...(await orig<typeof import("@/lib/session")>()),
   requireAdmin: async () => ({ id: me.id, role: "ADMIN" }),
@@ -41,7 +41,11 @@ beforeEach(async () => {
   });
   const pro = await prisma.professional.create({
     data: {
-      name: "Pro", title: "Lic.", license: "MP 1", specialty: "Kine", bio: "Una bio de prueba",
+      name: "Pro",
+      title: "Lic.",
+      license: "MP 1",
+      specialty: "Kine",
+      bio: "Una bio de prueba",
       services: { create: { serviceId: service.id } },
       availability: { create: { weekday: weekdayOf(dateKey), startTime: "09:00", endTime: "13:00" } },
     },
@@ -55,14 +59,22 @@ describe("auditoría", () => {
     await setAppointmentStatus(form({ id: a.id, status: "NO_SHOW" }));
     await setAppointmentStatus(form({ id: a.id, status: "NO_SHOW" }));
     expect(await logs()).toMatchObject([
-      { actorId: me.id, action: "APPOINTMENT_STATUS", entity: "Appointment", entityId: a.id, data: { from: "CONFIRMED", to: "NO_SHOW" } },
+      {
+        actorId: me.id,
+        action: "APPOINTMENT_STATUS",
+        entity: "Appointment",
+        entityId: a.id,
+        data: { from: "CONFIRMED", to: "NO_SHOW" },
+      },
     ]);
   });
 
   it("cancelación del paciente: queda a su nombre", async () => {
     const a = await appointment();
     await cancelOwnAppointment(form({ appointmentId: a.id })).catch(ignoreRedirect);
-    expect(await logs()).toMatchObject([{ actorId: ids.patientId, action: "APPOINTMENT_STATUS", data: { to: "CANCELLED" } }]);
+    expect(await logs()).toMatchObject([
+      { actorId: ids.patientId, action: "APPOINTMENT_STATUS", data: { to: "CANCELLED" } },
+    ]);
   });
 
   it("reprogramación: se registra junto con el cambio, y no queda nada si falla", async () => {
@@ -70,7 +82,9 @@ describe("auditoría", () => {
     expect(await staffReschedule(null, form({ id: a.id, date: dateKey, time: "20:00" }))).toMatchObject({ ok: false });
     expect(await logs()).toEqual([]);
     expect(await staffReschedule(null, form({ id: a.id, date: dateKey, time: "11:00" }))).toMatchObject({ ok: true });
-    expect(await prisma.appointment.findUnique({ where: { id: a.id } })).toMatchObject({ notes: "Reprogramado por el consultorio" });
+    expect(await prisma.appointment.findUnique({ where: { id: a.id } })).toMatchObject({
+      notes: "Reprogramado por el consultorio",
+    });
     expect(await logs()).toMatchObject([
       {
         actorId: me.id,
@@ -81,8 +95,16 @@ describe("auditoría", () => {
   });
 
   it("acceso al panel: alta, cambio de contraseña y baja", async () => {
-    const base = { id: ids.professionalId, name: "Pro", title: "Lic.", license: "MP 1", specialty: "Kine", bio: "Una bio de prueba" };
-    const save = (extra: Record<string, string>) => saveProfessional(null, form({ ...base, ...extra })).catch(ignoreRedirect);
+    const base = {
+      id: ids.professionalId,
+      name: "Pro",
+      title: "Lic.",
+      license: "MP 1",
+      specialty: "Kine",
+      bio: "Una bio de prueba",
+    };
+    const save = (extra: Record<string, string>) =>
+      saveProfessional(null, form({ ...base, ...extra })).catch(ignoreRedirect);
     await save({ loginEmail: "pro@test.test", loginPassword: "clave-inicial" });
     await save({ loginEmail: "pro@test.test", loginPassword: "clave-nueva-1" });
     await save({});
@@ -103,7 +125,10 @@ describe("auditoría", () => {
     await deleteWaitlistEntry(form({ id: entry.id }));
     await deleteTimeOff(form({ id: off.id }));
     const rows = await logs();
-    expect(rows.map((l) => [l.action, l.entity])).toEqual([["DELETED", "WaitlistEntry"], ["DELETED", "TimeOff"]]);
+    expect(rows.map((l) => [l.action, l.entity])).toEqual([
+      ["DELETED", "WaitlistEntry"],
+      ["DELETED", "TimeOff"],
+    ]);
     expect(JSON.stringify(rows)).not.toMatch(/Lucía|lucia|lumbar|licencia/);
   });
 });

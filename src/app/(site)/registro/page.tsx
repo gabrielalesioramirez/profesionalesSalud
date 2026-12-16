@@ -21,7 +21,10 @@ export default async function RegisterPage({ searchParams }: { searchParams: Pro
       footer={
         <>
           ¿Ya tenés cuenta?{" "}
-          <Link className="font-medium text-primary hover:underline" href={`/ingresar?callbackUrl=${encodeURIComponent(safe)}`}>
+          <Link
+            className="font-medium text-primary hover:underline"
+            href={`/ingresar?callbackUrl=${encodeURIComponent(safe)}`}
+          >
             Ingresá
           </Link>
         </>

@@ -29,7 +29,12 @@ describe("validación del entorno", () => {
   });
 
   it("S3 a medias es un error que nombra lo que falta", () => {
-    const s3 = { S3_BUCKET: "fotos", S3_ACCESS_KEY_ID: "a", S3_SECRET_ACCESS_KEY: "b", S3_PUBLIC_URL: "https://fotos.test" };
+    const s3 = {
+      S3_BUCKET: "fotos",
+      S3_ACCESS_KEY_ID: "a",
+      S3_SECRET_ACCESS_KEY: "b",
+      S3_PUBLIC_URL: "https://fotos.test",
+    };
     expect(parseEnv({ ...ok, ...s3 }).S3_REGION).toBe("auto");
     expect(() => parseEnv({ ...ok, ...s3, S3_PUBLIC_URL: "" })).toThrow(/S3_PUBLIC_URL: falta/);
   });

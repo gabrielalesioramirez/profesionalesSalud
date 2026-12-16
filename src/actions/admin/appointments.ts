@@ -5,6 +5,7 @@ import { after } from "next/server";
 import { z } from "zod";
 import { audit } from "@/lib/audit";
 import { prisma } from "@/lib/db";
+import { textField } from "@/lib/form";
 import { requireAdmin } from "@/lib/session";
 import { APPOINTMENT_STATUSES } from "@/lib/constants";
 import { BookingError, createAppointment } from "@/lib/booking";
@@ -20,7 +21,7 @@ async function loadAppointment(id: string) {
 
 export async function setAppointmentStatus(formData: FormData) {
   const me = await requireAdmin();
-  const id = String(formData.get("id"));
+  const id = textField(formData, "id");
   const status = z.enum(APPOINTMENT_STATUSES).parse(formData.get("status"));
   const appt = await loadAppointment(id);
   if (appt.status === status) return; // doble clic: no se repite el aviso

@@ -22,9 +22,7 @@ export function CoverageSearch({ items }: { items: Item[] }) {
 
   const visible = useMemo(
     () =>
-      items.filter(
-        (i) => (kind === "ALL" || i.kind === kind) && normalize(i.name).includes(normalize(query.trim())),
-      ),
+      items.filter((i) => (kind === "ALL" || i.kind === kind) && normalize(i.name).includes(normalize(query.trim()))),
     [items, query, kind],
   );
 
@@ -60,8 +58,8 @@ export function CoverageSearch({ items }: { items: Item[] }) {
 
       {visible.length === 0 ? (
         <p className="rounded-xl border border-dashed border-line px-5 py-6 text-sm text-muted">
-          No encontramos “{query}”. Escribinos por WhatsApp: muchas coberturas ofrecen reintegro
-          y te ayudamos a gestionarlo.
+          No encontramos “{query}”. Escribinos por WhatsApp: muchas coberturas ofrecen reintegro y te ayudamos a
+          gestionarlo.
         </p>
       ) : (
         <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

@@ -148,7 +148,9 @@ export default async function BookingPage({ searchParams }: { searchParams: Prom
       {isAdmin(user?.role) && (
         <p role="note" className="mb-8 rounded-2xl border border-accent/30 bg-accent/8 px-5 py-4 text-sm">
           Estás con una cuenta de administración: podés consultar la disponibilidad, pero no reservar turnos.{" "}
-          <Link href="/admin" className="font-medium text-primary hover:underline">Ir al panel</Link>
+          <Link href="/admin" className="font-medium text-primary hover:underline">
+            Ir al panel
+          </Link>
         </p>
       )}
       <Steps current={step} links={stepLinks} />
@@ -266,7 +268,11 @@ async function ServiceStep({
                     </li>
                   </ul>
                   <p className="mt-auto pt-4 text-lg font-semibold text-ink">
-                    {s.price != null ? formatPrice(s.price) : <span className="text-base font-normal text-muted">Consultar valor</span>}
+                    {s.price != null ? (
+                      formatPrice(s.price)
+                    ) : (
+                      <span className="text-base font-normal text-muted">Consultar valor</span>
+                    )}
                   </p>
                 </div>
               ))}
@@ -355,7 +361,7 @@ async function SlotStep({
     excludeAppointmentId: rescheduleId,
   });
   const firstAvailable = [...byDay.keys()][0];
-  const selected = isDateKey(fecha) ? fecha : firstAvailable ?? from;
+  const selected = isDateKey(fecha) ? fecha : (firstAvailable ?? from);
   const slots = byDay.get(selected) ?? [];
   const dayKeys = Array.from({ length: days }, (_, i) => addDays(from, i));
 
@@ -408,7 +414,12 @@ async function SlotStep({
                 </>
               );
               return count ? (
-                <Link key={k} href={href({ servicio: service.id, profesional: professional.id, fecha: k })} className={cls} aria-current={isSel ? "date" : undefined}>
+                <Link
+                  key={k}
+                  href={href({ servicio: service.id, profesional: professional.id, fecha: k })}
+                  className={cls}
+                  aria-current={isSel ? "date" : undefined}
+                >
                   {inner}
                 </Link>
               ) : (
@@ -430,7 +441,10 @@ async function SlotStep({
           <p className="rounded-xl bg-sunken px-4 py-4 text-muted">
             No hay horarios disponibles este día.{" "}
             {firstAvailable && firstAvailable !== selected && (
-              <Link href={href({ servicio: service.id, profesional: professional.id, fecha: firstAvailable })} className="font-medium text-primary hover:underline">
+              <Link
+                href={href({ servicio: service.id, profesional: professional.id, fecha: firstAvailable })}
+                className="font-medium text-primary hover:underline"
+              >
                 Ver el próximo día disponible
               </Link>
             )}
@@ -492,7 +506,7 @@ async function ConfirmStep({
   const backHref = href({ servicio: service.id, profesional: professional.id, fecha });
   const dateKey = isDateKey(fecha) ? fecha : null;
   const slots = dateKey
-    ? (
+    ? ((
         await getSlotsByDay({
           professionalId: professional.id,
           serviceId: service.id,
@@ -500,7 +514,7 @@ async function ConfirmStep({
           days: 1,
           excludeAppointmentId: rescheduleId,
         })
-      ).get(dateKey) ?? []
+      ).get(dateKey) ?? [])
     : [];
   const slot = slots.find((s) => s.time === hora);
 
@@ -530,7 +544,10 @@ async function ConfirmStep({
   return (
     <div className="grid gap-8 lg:grid-cols-[1fr_1.4fr]">
       {fromWaitlist && (
-        <p role="status" className="rounded-2xl border border-primary/30 bg-primary-soft px-5 py-4 text-primary-hover lg:col-span-2">
+        <p
+          role="status"
+          className="rounded-2xl border border-primary/30 bg-primary-soft px-5 py-4 text-primary-hover lg:col-span-2"
+        >
           <span className="font-medium">Se liberó este lugar y estabas en la lista de espera.</span> Confirmalo para
           quedártelo: es para quien confirme primero.
         </p>
@@ -573,10 +590,12 @@ async function ConfirmStep({
           <Card className="space-y-3 p-7">
             <h2 className="text-2xl">Reserva no disponible</h2>
             <p className="text-muted">
-              Las cuentas de administración no pueden reservar turnos. Para probar el flujo, ingresá con una
-              cuenta de paciente.
+              Las cuentas de administración no pueden reservar turnos. Para probar el flujo, ingresá con una cuenta de
+              paciente.
             </p>
-            <ButtonLink href="/admin" variant="secondary">Volver al panel</ButtonLink>
+            <ButtonLink href="/admin" variant="secondary">
+              Volver al panel
+            </ButtonLink>
           </Card>
         ) : user && !user.emailVerified ? (
           <Card className="space-y-3 p-7">
@@ -613,8 +632,7 @@ async function ConfirmStep({
           <Card className="space-y-4 p-7">
             <h2 className="text-2xl">Un último paso</h2>
             <p className="text-muted">
-              Ingresá o creá tu cuenta para confirmar el turno. Vas a volver a este mismo paso con el horario
-              elegido.
+              Ingresá o creá tu cuenta para confirmar el turno. Vas a volver a este mismo paso con el horario elegido.
             </p>
             <div className="flex flex-wrap gap-3">
               <ButtonLink href={`/ingresar?callbackUrl=${encodeURIComponent(currentUrl)}`}>Ingresar</ButtonLink>

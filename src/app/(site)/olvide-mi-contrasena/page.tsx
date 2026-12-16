@@ -15,7 +15,9 @@ export default function ForgotPasswordPage() {
         </p>
         <ForgotPasswordForm captchaSiteKey={captchaSiteKey} />
         <p className="mt-6 text-center text-sm text-muted">
-          <Link href="/ingresar" className="font-medium text-primary hover:underline">← Volver a ingresar</Link>
+          <Link href="/ingresar" className="font-medium text-primary hover:underline">
+            ← Volver a ingresar
+          </Link>
         </p>
       </Card>
     </div>

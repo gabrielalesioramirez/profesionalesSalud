@@ -23,12 +23,17 @@ export default async function ProfessionalEditPage({ params }: { params: Promise
 
   return (
     <div className="max-w-3xl">
-      <Link href="/admin/profesionales" className="mb-4 inline-block text-sm text-muted hover:text-ink">← Profesionales</Link>
+      <Link href="/admin/profesionales" className="mb-4 inline-block text-sm text-muted hover:text-ink">
+        ← Profesionales
+      </Link>
       <PageHeader
         title={professional ? professional.name : "Nuevo profesional"}
         actions={
           professional && (
-            <Link href={`/admin/profesionales/${professional.id}/horarios`} className="text-sm text-primary hover:underline">
+            <Link
+              href={`/admin/profesionales/${professional.id}/horarios`}
+              className="text-sm text-primary hover:underline"
+            >
               Horarios y bloqueos →
             </Link>
           )

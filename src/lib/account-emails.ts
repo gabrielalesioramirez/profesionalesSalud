@@ -15,7 +15,8 @@ export async function sendVerificationEmail(user: Recipient) {
   if (!token) return false;
   const link = appUrl(`/verificar?token=${token}`);
   const body = `Confirmá tu email para poder reservar turnos en ${clinicConfig.name}.`;
-  const note = "El enlace vence en 24 horas y se puede usar una sola vez. Si no creaste esta cuenta, ignorá este mensaje.";
+  const note =
+    "El enlace vence en 24 horas y se puede usar una sola vez. Si no creaste esta cuenta, ignorá este mensaje.";
   await sendEmail({
     to: user.email,
     subject: `Confirmá tu email · ${clinicConfig.name}`,
@@ -30,7 +31,8 @@ export async function sendPasswordResetEmail(user: Recipient) {
   if (!token) return false;
   const link = appUrl(`/restablecer?token=${token}`);
   const body = "Recibimos un pedido para restablecer la contraseña de tu cuenta. Elegí una nueva desde este enlace.";
-  const note = "El enlace vence en 1 hora y se puede usar una sola vez. Si no lo pediste, ignorá este mensaje: tu contraseña no cambia.";
+  const note =
+    "El enlace vence en 1 hora y se puede usar una sola vez. Si no lo pediste, ignorá este mensaje: tu contraseña no cambia.";
   await sendEmail({
     to: user.email,
     subject: `Restablecé tu contraseña · ${clinicConfig.name}`,
@@ -40,7 +42,10 @@ export async function sendPasswordResetEmail(user: Recipient) {
 }
 
 /** Pide confirmar el email antes de mandar avisos de la lista de espera. */
-export async function sendWaitlistConfirmation(entry: { name: string; email: string; service: { name: string } }, token: string) {
+export async function sendWaitlistConfirmation(
+  entry: { name: string; email: string; service: { name: string } },
+  token: string,
+) {
   const link = appUrl(`/lista-espera/confirmar?token=${token}`);
   const body = `Te anotaste en la lista de espera de ${entry.service.name}. Confirmá tu lugar para que te avisemos cuando se libere un turno.`;
   const note = "Hasta que lo confirmes no te vamos a mandar avisos. Si no fuiste vos, ignorá este mensaje.";

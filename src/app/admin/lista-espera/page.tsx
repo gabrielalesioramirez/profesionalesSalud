@@ -47,7 +47,12 @@ export default async function WaitlistPage({ searchParams }: { searchParams: Pro
   const slots = new Map<string, { start: Date; serviceId: string; professionalId: string; offers: typeof offers }>();
   for (const o of offers) {
     const key = `${o.professionalId}|${o.serviceId}|${o.start.getTime()}`;
-    const s = slots.get(key) ?? { start: o.start, serviceId: o.serviceId, professionalId: o.professionalId, offers: [] };
+    const s = slots.get(key) ?? {
+      start: o.start,
+      serviceId: o.serviceId,
+      professionalId: o.professionalId,
+      offers: [],
+    };
     s.offers.push(o);
     slots.set(key, s);
   }
@@ -61,7 +66,11 @@ export default async function WaitlistPage({ searchParams }: { searchParams: Pro
         actions={
           <div className="flex rounded-full border border-line bg-surface p-1 text-sm">
             {(["activos", "cerrados"] as const).map((t) => (
-              <Link key={t} href={`/admin/lista-espera?ver=${t}`} className={`rounded-full px-3.5 py-1.5 ${t === tab ? "bg-primary text-white" : "text-muted hover:text-ink"}`}>
+              <Link
+                key={t}
+                href={`/admin/lista-espera?ver=${t}`}
+                className={`rounded-full px-3.5 py-1.5 ${t === tab ? "bg-primary text-white" : "text-muted hover:text-ink"}`}
+              >
                 {t === "activos" ? "En espera" : "Cerrados"}
               </Link>
             ))}
@@ -124,7 +133,9 @@ export default async function WaitlistPage({ searchParams }: { searchParams: Pro
 
       <h2 className="mb-3 text-xl">{tab === "activos" ? "Pacientes en espera" : "Pedidos cerrados"}</h2>
       {entries.length === 0 ? (
-        <Card className="p-10 text-center text-muted">No hay pedidos {tab === "activos" ? "en espera" : "cerrados"}.</Card>
+        <Card className="p-10 text-center text-muted">
+          No hay pedidos {tab === "activos" ? "en espera" : "cerrados"}.
+        </Card>
       ) : (
         <Card className="divide-y divide-line">
           {entries.map((e) => {
@@ -137,25 +148,45 @@ export default async function WaitlistPage({ searchParams }: { searchParams: Pro
                     <Badge tone={e.status === "OPEN" ? "accent" : e.status === "NOTIFIED" ? "primary" : "neutral"}>
                       {WAITLIST_STATUS_LABEL[e.status]}
                     </Badge>
-                    {e.offers.some((o) => o.bookedAppointmentId) && <Badge tone="primary">Reservó desde un aviso</Badge>}
+                    {e.offers.some((o) => o.bookedAppointmentId) && (
+                      <Badge tone="primary">Reservó desde un aviso</Badge>
+                    )}
                   </div>
                   <p className="text-sm">
                     {e.service.name}
                     {e.professional ? ` · con ${e.professional.name}` : " · cualquier profesional"}
-                    {e.preferredDate ? ` · prefiere ${formatShortDate(dateKeyToDate(e.preferredDate))}` : " · cualquier día"}
+                    {e.preferredDate
+                      ? ` · prefiere ${formatShortDate(dateKeyToDate(e.preferredDate))}`
+                      : " · cualquier día"}
                   </p>
                   <p className="text-sm text-muted">
-                    <a href={`mailto:${e.email}`} className="hover:text-ink">{e.email}</a>
+                    <a href={`mailto:${e.email}`} className="hover:text-ink">
+                      {e.email}
+                    </a>
                     {e.phone && (
-                      <> · <a href={whatsappTo(e.phone, `Hola ${e.name.split(" ")[0]}, te escribimos de la lista de espera para ${e.service.name}.`)} target="_blank" rel="noreferrer" className="text-primary hover:underline">{e.phone}</a></>
+                      <>
+                        {" "}
+                        ·{" "}
+                        <a
+                          href={whatsappTo(
+                            e.phone,
+                            `Hola ${e.name.split(" ")[0]}, te escribimos de la lista de espera para ${e.service.name}.`,
+                          )}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-primary hover:underline"
+                        >
+                          {e.phone}
+                        </a>
+                      </>
                     )}
                     {" · "}pedido el {formatDateTime(e.createdAt)}
                   </p>
                   {e.notes && <p className="text-sm italic text-muted">“{e.notes}”</p>}
                   {last && (
                     <p className="text-xs text-muted">
-                      {e.offers.length} aviso{e.offers.length > 1 ? "s" : ""} · último: {formatDateTime(last.start)} (enviado el{" "}
-                      {formatDateTime(last.createdAt)})
+                      {e.offers.length} aviso{e.offers.length > 1 ? "s" : ""} · último: {formatDateTime(last.start)}{" "}
+                      (enviado el {formatDateTime(last.createdAt)})
                     </p>
                   )}
                 </div>
@@ -164,11 +195,15 @@ export default async function WaitlistPage({ searchParams }: { searchParams: Pro
                   <form action={setWaitlistStatus}>
                     <input type="hidden" name="id" value={e.id} />
                     <input type="hidden" name="status" value={tab === "activos" ? "CLOSED" : "OPEN"} />
-                    <button className={buttonClass("secondary", "sm")}>{tab === "activos" ? "Cerrar" : "Reabrir"}</button>
+                    <button className={buttonClass("secondary", "sm")}>
+                      {tab === "activos" ? "Cerrar" : "Reabrir"}
+                    </button>
                   </form>
                   <form action={deleteWaitlistEntry}>
                     <input type="hidden" name="id" value={e.id} />
-                    <ConfirmSubmit message="¿Eliminar este pedido?" variant="danger" size="sm">Eliminar</ConfirmSubmit>
+                    <ConfirmSubmit message="¿Eliminar este pedido?" variant="danger" size="sm">
+                      Eliminar
+                    </ConfirmSubmit>
                   </form>
                 </div>
               </div>

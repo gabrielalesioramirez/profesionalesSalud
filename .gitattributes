@@ -1,1 +1,2 @@
-prisma/migrations/** text eol=lf
+# Fin de línea LF en todos los sistemas (Prettier y los checksums de las migraciones dependen de esto).
+* text=auto eol=lf

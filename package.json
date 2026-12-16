@@ -14,7 +14,10 @@
     "db:studio": "prisma studio",
     "postinstall": "prisma generate",
     "lint": "eslint .",
-    "test": "vitest run"
+    "test": "vitest run",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test:e2e": "playwright test"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
@@ -34,18 +37,24 @@
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3.3.7",
+    "@playwright/test": "^1.66.0",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^26.6.12",
     "@types/nodemailer": "^8.0.2",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
+    "@types/smtp-server": "^3.5.13",
     "eslint": "^9.39.5",
     "eslint-config-next": "^15.5.29",
+    "eslint-config-prettier": "^10.2.0",
     "postcss": "^8.5.35",
+    "prettier": "^3.10.3",
     "prisma": "^6.19.3",
+    "smtp-server": "^3.21.12",
     "tailwindcss": "^4.3.5",
     "tsx": "^4.23.16",
     "typescript": "^5.9.3",
+    "typescript-eslint": "^8.76.0",
     "vitest": "^3.2.7"
   },
   "allowScripts": {
@@ -53,5 +62,8 @@
     "@prisma/engines@6.19.3": true,
     "esbuild@0.28.2": true,
     "prisma@6.19.3": true
+  },
+  "engines": {
+    "node": ">=22"
   }
 }

@@ -36,7 +36,7 @@ describe("recuperar contraseña", () => {
     expect(b?.ok).toBe(true);
     expect(a?.message?.replace("ana@test.test", "X")).toBe(b?.message?.replace("nadie@test.test", "X"));
     expect(sent.map((m) => m.to)).toEqual(["ana@test.test"]);
-    expect(sent[0]!.text).toMatch(/\/restablecer\?token=/);
+    expect(sent[0].text).toMatch(/\/restablecer\?token=/);
   });
 
   it("cambia la contraseña, verifica el email y cierra sesiones", async () => {

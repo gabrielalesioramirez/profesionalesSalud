@@ -23,7 +23,11 @@ export async function limit(key: string, { max, windowSec }: LimitOptions, now =
   });
   if (bumped.count === 0) {
     const resetAt = new Date(now.getTime() + windowSec * 1000);
-    await prisma.rateLimit.upsert({ where: { key }, create: { key, count: 1, resetAt }, update: { count: 1, resetAt } });
+    await prisma.rateLimit.upsert({
+      where: { key },
+      create: { key, count: 1, resetAt },
+      update: { count: 1, resetAt },
+    });
     return { ok: max >= 1, retryAfterSec: 0 };
   }
   const row = await prisma.rateLimit.findUniqueOrThrow({ where: { key } });

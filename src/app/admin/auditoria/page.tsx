@@ -31,11 +31,16 @@ function describe(log: AuditLog) {
     case "APPOINTMENT_RESCHEDULED":
       return `${date(d.from)} → ${date(d.to)}`;
     case "ACCESS_GRANTED":
-      return d.newAccount ? "Cuenta nueva" : d.newPassword ? "Cuenta existente, con contraseña nueva" : "Cuenta existente";
+      return d.newAccount
+        ? "Cuenta nueva"
+        : d.newPassword
+          ? "Cuenta existente, con contraseña nueva"
+          : "Cuenta existente";
     case "DELETED":
       if (log.entity === "AvailabilityRule") return `${WEEKDAYS[Number(d.weekday)]}, ${d.startTime} a ${d.endTime}`;
       if (log.entity === "TimeOff") return `${date(d.start)} → ${date(d.end)}`;
-      if (log.entity === "WaitlistEntry") return `Estaba: ${WAITLIST_STATUS_LABEL[d.status as keyof typeof WAITLIST_STATUS_LABEL]}`;
+      if (log.entity === "WaitlistEntry")
+        return `Estaba: ${WAITLIST_STATUS_LABEL[d.status as keyof typeof WAITLIST_STATUS_LABEL]}`;
       return `${d.name}${d.kept ? " (se conserva su historial de turnos)" : ""}`;
     default:
       return "";
@@ -54,7 +59,10 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
   });
   const logs = rows.slice(0, PAGE_SIZE);
   const userIds = logs.flatMap((l) => (l.entity === "User" ? [l.actorId, l.entityId] : [l.actorId]));
-  const users = await prisma.user.findMany({ where: { id: { in: userIds } }, select: { id: true, name: true, role: true } });
+  const users = await prisma.user.findMany({
+    where: { id: { in: userIds } },
+    select: { id: true, name: true, role: true },
+  });
   const byId = new Map(users.map((u) => [u.id, u]));
 
   return (
@@ -64,14 +72,18 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
         description="Quién cambió estados, reprogramó turnos, modificó accesos al panel o eliminó datos. Es de solo lectura."
       />
       {logs.length === 0 ? (
-        <Card className="p-10 text-center text-muted">{page > 1 ? "No hay más registros." : "Todavía no hay registros."}</Card>
+        <Card className="p-10 text-center text-muted">
+          {page > 1 ? "No hay más registros." : "Todavía no hay registros."}
+        </Card>
       ) : (
         <Card className="overflow-x-auto">
           <table className="w-full min-w-[720px] text-left text-sm">
             <thead className="border-b border-line text-muted">
               <tr>
                 {["Fecha", "Quién", "Acción", "Sobre", "Detalle"].map((h) => (
-                  <th key={h} scope="col" className="px-4 py-3 font-medium">{h}</th>
+                  <th key={h} scope="col" className="px-4 py-3 font-medium">
+                    {h}
+                  </th>
                 ))}
               </tr>
             </thead>
@@ -85,10 +97,14 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
                       {actor?.name ?? "Cuenta eliminada"}
                       {actor?.role === "PATIENT" && <span className="block text-xs text-muted">Paciente</span>}
                     </td>
-                    <td className="px-4 py-3 font-medium">{AUDIT_ACTION_LABEL[log.action as AuditAction] ?? log.action}</td>
+                    <td className="px-4 py-3 font-medium">
+                      {AUDIT_ACTION_LABEL[log.action as AuditAction] ?? log.action}
+                    </td>
                     <td className="px-4 py-3">
                       {log.entity === "Appointment" ? (
-                        <Link href={`/admin/turnos/${log.entityId}`} className="text-primary hover:underline">Ver turno</Link>
+                        <Link href={`/admin/turnos/${log.entityId}`} className="text-primary hover:underline">
+                          Ver turno
+                        </Link>
                       ) : log.entity === "User" ? (
                         (byId.get(log.entityId)?.name ?? "Cuenta eliminada")
                       ) : (
@@ -106,10 +122,16 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
       {(page > 1 || rows.length > PAGE_SIZE) && (
         <nav aria-label="Páginas" className="mt-6 flex justify-between">
           {page > 1 ? (
-            <Link href={`/admin/auditoria?pagina=${page - 1}`} className={buttonClass("secondary", "sm")}>Más nuevos</Link>
-          ) : <span />}
+            <Link href={`/admin/auditoria?pagina=${page - 1}`} className={buttonClass("secondary", "sm")}>
+              Más nuevos
+            </Link>
+          ) : (
+            <span />
+          )}
           {rows.length > PAGE_SIZE && (
-            <Link href={`/admin/auditoria?pagina=${page + 1}`} className={buttonClass("secondary", "sm")}>Más antiguos</Link>
+            <Link href={`/admin/auditoria?pagina=${page + 1}`} className={buttonClass("secondary", "sm")}>
+              Más antiguos
+            </Link>
           )}
         </nav>
       )}

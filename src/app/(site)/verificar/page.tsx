@@ -41,7 +41,8 @@ export default async function VerifyEmailPage({ searchParams }: { searchParams: 
           <>
             <h1 className="text-3xl">El enlace no es válido</h1>
             <p className="mt-2 text-[15px] text-muted">
-              Venció (dura 24 horas) o ya se usó. {current ? "Pedí uno nuevo:" : "Ingresá a tu cuenta para pedir uno nuevo."}
+              Venció (dura 24 horas) o ya se usó.{" "}
+              {current ? "Pedí uno nuevo:" : "Ingresá a tu cuenta para pedir uno nuevo."}
             </p>
             <div className="mt-6">
               {current ? (

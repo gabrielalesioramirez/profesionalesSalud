@@ -11,7 +11,7 @@ Molde reutilizable para consultorios de kinesiología, psicología, estética y 
 | Base de datos | **Prisma 6** + **PostgreSQL 16**, con migraciones | El mismo motor en desarrollo (Docker) y en producción |
 | Auth | **Auth.js v5** (Google OAuth + email/contraseña, sesión JWT) | Dos roles: `PATIENT` y `ADMIN`; verificación de email y recuperación de contraseña |
 | Estilos | **Tailwind CSS 4** con paleta en variables CSS | Se cambia la marca desde un solo archivo |
-| Calidad | **ESLint** (`npm run lint`) + **Vitest** (`npm test`) | Los tests usan una base propia (`consultorio_test`) en el mismo Postgres |
+| Calidad | **ESLint** + **Prettier**, **Vitest** y **Playwright**, con CI en GitHub Actions | Los tests usan bases propias en el mismo Postgres |
 
 ## Estructura
 
@@ -50,6 +50,8 @@ prisma/
   migrations/             ← migraciones SQL (se suben al repositorio)
   seed.ts                 ← consultorio de ejemplo
 tests/                    ← tests de Vitest
+e2e/                      ← pruebas de punta a punta con Playwright
+.github/workflows/ci.yml  ← CI: chequeos, tests, build y Playwright
 docker-compose.yml        ← Postgres 16 para desarrollo
 vercel.json               ← cron de recordatorios en Vercel
 ```
@@ -163,7 +165,7 @@ Un cron llama cada hora a `GET /api/cron/recordatorios` con el encabezado `Autho
 
 ## Puesta en marcha local
 
-Requisitos: Node 20 o superior y [Docker Desktop](https://www.docker.com/products/docker-desktop/) (o un Postgres 16 propio: en ese caso, poné su URL en `DATABASE_URL` y salteá `docker compose`).
+Requisitos: Node 22 o superior y [Docker Desktop](https://www.docker.com/products/docker-desktop/) (o un Postgres 16 propio: en ese caso, poné su URL en `DATABASE_URL` y salteá `docker compose`).
 
 ```powershell
 npm install
@@ -228,8 +230,25 @@ Los tests necesitan Postgres corriendo. Crean y usan la base `consultorio_test` 
 ```bash
 npm run typecheck
 npm run lint
+npm run format        # aplica Prettier (format:check solo revisa)
 npm test
 ```
+
+#### Pruebas de punta a punta
+
+Playwright recorre registro → verificación → reserva → cancelación, y el cambio de estado de un turno desde el panel. Levanta el build de producción en el puerto 3100 con la base `consultorio_e2e` (se cambia con `E2E_DATABASE_URL`), que **se vacía en cada corrida**, y recibe los emails en un servidor local. No usa los servicios externos de tu `.env`.
+
+```bash
+npx playwright install chromium   # solo la primera vez
+npm run build                     # con `npm run dev` detenido
+npm run test:e2e
+```
+
+Para usar el Edge o el Chrome ya instalado en vez de descargar Chromium, definí `PLAYWRIGHT_CHANNEL=msedge` o `chrome`.
+
+#### CI
+
+`.github/workflows/ci.yml` corre en cada push y pull request: migraciones, typecheck, lint, formato, Vitest y build, y Playwright en un job aparte. No necesita secretos.
 
 ## Variables de entorno
 

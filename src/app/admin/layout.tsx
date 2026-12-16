@@ -39,7 +39,9 @@ export default async function AdminLayout({ children }: { children: React.ReactN
             <p className="font-medium">{user.name}</p>
             <p className="text-xs text-muted">{user.professional ? user.professional.name : "Administración"}</p>
             <div className="mt-3 flex gap-3 text-muted">
-              <Link href="/" className="hover:text-ink">Ver sitio</Link>
+              <Link href="/" className="hover:text-ink">
+                Ver sitio
+              </Link>
               <form action={logout}>
                 <button className="hover:text-ink">Salir</button>
               </form>

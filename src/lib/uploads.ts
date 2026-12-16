@@ -39,7 +39,13 @@ async function storeInS3(name: string, bytes: Buffer, contentType: string) {
   });
   const Key = `uploads/${name}`;
   await client.send(
-    new PutObjectCommand({ Bucket: env.S3_BUCKET, Key, Body: bytes, ContentType: contentType, CacheControl: UPLOAD_CACHE }),
+    new PutObjectCommand({
+      Bucket: env.S3_BUCKET,
+      Key,
+      Body: bytes,
+      ContentType: contentType,
+      CacheControl: UPLOAD_CACHE,
+    }),
   );
   return `${env.S3_PUBLIC_URL!.replace(/\/$/, "")}/${Key}`;
 }

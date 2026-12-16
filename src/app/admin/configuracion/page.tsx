@@ -17,12 +17,12 @@ export default async function SettingsPage() {
           <p className="font-medium text-ink">Cómo se aplica</p>
           <p>
             Al ofrecer un horario, se cuenta cuántos pacientes ya van a estar en el consultorio en ese momento, con
-            todos los profesionales. Si se llega al límite, ese horario deja de aparecer para todos los servicios
-            y el paciente puede sumarse a la lista de espera.
+            todos los profesionales. Si se llega al límite, ese horario deja de aparecer para todos los servicios y el
+            paciente puede sumarse a la lista de espera.
           </p>
           <p>
-            Es independiente del cupo de cada servicio (por ejemplo, un circuito grupal de 4 personas): un horario
-            se ofrece solo si hay lugar en el servicio <em>y</em> en el consultorio.
+            Es independiente del cupo de cada servicio (por ejemplo, un circuito grupal de 4 personas): un horario se
+            ofrece solo si hay lugar en el servicio <em>y</em> en el consultorio.
           </p>
           <p>Los turnos ya reservados no se modifican si bajás el límite.</p>
         </div>

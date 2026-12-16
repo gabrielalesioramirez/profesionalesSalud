@@ -73,7 +73,13 @@ describe("dar acceso al panel a un email que ya existe", () => {
     });
     const start = new Date(Date.now() + 3 * 86_400_000);
     await prisma.appointment.create({
-      data: { patientId: patient.id, professionalId: pro.id, serviceId: service.id, start, end: new Date(start.getTime() + 2_700_000) },
+      data: {
+        patientId: patient.id,
+        professionalId: pro.id,
+        serviceId: service.id,
+        start,
+        end: new Date(start.getTime() + 2_700_000),
+      },
     });
     const res = await save({ loginEmail: "pro@test.test", loginPassword: "nueva-del-consultorio" });
     expect(res?.ok).toBe(false);

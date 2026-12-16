@@ -14,7 +14,10 @@ export default async function GalleryAdminPage() {
 
   return (
     <>
-      <PageHeader title="Galería del consultorio" description="Fotos del espacio y del equipo que se muestran en la sección “El espacio”. La primera imagen se destaca más grande." />
+      <PageHeader
+        title="Galería del consultorio"
+        description="Fotos del espacio y del equipo que se muestran en la sección “El espacio”. La primera imagen se destaca más grande."
+      />
       <div className="grid gap-6 xl:grid-cols-[1fr_340px]">
         <div className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-3">
           {images.length === 0 && <Card className="p-8 text-muted">Todavía no hay imágenes.</Card>}
@@ -24,18 +27,41 @@ export default async function GalleryAdminPage() {
               <img src={img.url} alt={img.caption} className="aspect-[4/3] w-full object-cover" />
               <form action={updateGalleryImage} className="space-y-2 p-4">
                 <input type="hidden" name="id" value={img.id} />
-                <input name="caption" defaultValue={img.caption} className="input py-1.5 text-sm" aria-label="Descripción" />
+                <input
+                  name="caption"
+                  defaultValue={img.caption}
+                  className="input py-1.5 text-sm"
+                  aria-label="Descripción"
+                />
                 <div className="flex gap-2">
-                  <select name="category" defaultValue={img.category} className="input py-1.5 text-sm" aria-label="Categoría">
+                  <select
+                    name="category"
+                    defaultValue={img.category}
+                    className="input py-1.5 text-sm"
+                    aria-label="Categoría"
+                  >
                     {GALLERY_CATEGORIES.map((c) => (
-                      <option key={c} value={c}>{GALLERY_CATEGORY_LABEL[c]}</option>
+                      <option key={c} value={c}>
+                        {GALLERY_CATEGORY_LABEL[c]}
+                      </option>
                     ))}
                   </select>
-                  <input name="sortOrder" type="number" defaultValue={img.sortOrder} className="input w-20 py-1.5 text-sm" aria-label="Orden" />
+                  <input
+                    name="sortOrder"
+                    type="number"
+                    defaultValue={img.sortOrder}
+                    className="input w-20 py-1.5 text-sm"
+                    aria-label="Orden"
+                  />
                 </div>
                 <div className="flex justify-between pt-1">
                   <button className={buttonClass("secondary", "sm")}>Guardar</button>
-                  <ConfirmSubmit formAction={deleteGalleryImage} message="¿Eliminar esta imagen?" variant="danger" size="sm">
+                  <ConfirmSubmit
+                    formAction={deleteGalleryImage}
+                    message="¿Eliminar esta imagen?"
+                    variant="danger"
+                    size="sm"
+                  >
                     Eliminar
                   </ConfirmSubmit>
                 </div>

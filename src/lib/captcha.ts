@@ -2,8 +2,7 @@ import "server-only";
 import { env } from "@/lib/env";
 
 /** Turnstile se activa solo si están las dos claves. */
-export const captchaSiteKey =
-  env.TURNSTILE_SITE_KEY && env.TURNSTILE_SECRET_KEY ? env.TURNSTILE_SITE_KEY : null;
+export const captchaSiteKey = env.TURNSTILE_SITE_KEY && env.TURNSTILE_SECRET_KEY ? env.TURNSTILE_SITE_KEY : null;
 
 export const CAPTCHA_ERROR = "No pudimos verificar que no seas un robot. Probá de nuevo.";
 

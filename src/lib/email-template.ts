@@ -22,7 +22,10 @@ export function composeEmail(o: EmailContent) {
   const details = o.details?.length
     ? `
     <div style="margin:0 0 20px;padding:14px 16px;background:${t.canvas};border-radius:12px">${o.details
-      .map((d, i) => `<p style="margin:${i ? "6px" : "0"} 0 0${i ? "" : ";font-size:18px;font-weight:bold"}">${escapeHtml(d)}</p>`)
+      .map(
+        (d, i) =>
+          `<p style="margin:${i ? "6px" : "0"} 0 0${i ? "" : ";font-size:18px;font-weight:bold"}">${escapeHtml(d)}</p>`,
+      )
       .join("")}</div>`
     : "";
   const html = `<!doctype html><html><body style="margin:0;background:${t.canvas};font-family:Arial,sans-serif;color:${t.ink}">
