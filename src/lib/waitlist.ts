@@ -4,6 +4,7 @@ import { Prisma, type OfferTrigger, type WaitlistStatus } from "@prisma/client";
 import { clinicConfig } from "@/config/clinic";
 import { prisma } from "@/lib/db";
 import { getSlotsByDay, getSlotsForDay } from "@/lib/availability";
+import { env } from "@/lib/env";
 import { appUrl, brand, escapeHtml, sendEmail, sendWhatsAppTemplate } from "@/lib/messaging";
 import { addDays, formatDateTime, toDateKey, toTimeKey, todayKey } from "@/lib/time";
 import { hashToken } from "@/lib/tokens";
@@ -128,7 +129,7 @@ async function sendOffer(entryId: string, slot: Slot, trigger: OfferTrigger) {
   const [email, whatsapp] = await Promise.all([
     sendEmail({ to: entry.email, subject: msg.subject, text: msg.text, html: msg.html }),
     entry.phone
-      ? sendWhatsAppTemplate({ to: entry.phone, params: msg.whatsappParams, preview: msg.text })
+      ? sendWhatsAppTemplate({ to: entry.phone, template: env.WHATSAPP_TEMPLATE, params: msg.whatsappParams, preview: msg.text })
       : Promise.resolve({ status: "SKIPPED" as const, error: undefined }),
   ]);
 

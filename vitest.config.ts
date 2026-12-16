@@ -18,6 +18,7 @@ export default defineConfig({
       DATABASE_URL: TEST_DATABASE_URL,
       AUTH_SECRET: "secreto-solo-para-los-tests-0123456789",
       APP_URL: "http://localhost:3000",
+      CRON_SECRET: "secreto-del-cron-de-los-tests",
     },
     globalSetup: ["tests/global-setup.ts"],
     fileParallelism: false,

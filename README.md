@@ -25,7 +25,9 @@ src/
     env.ts                ← variables de entorno validadas; único lugar que lee process.env
     time.ts               ← fechas en la zona horaria del consultorio
     ics.ts                ← .ics y enlace a Google Calendar
-    notifications.ts      ← punto único para email/WhatsApp (hoy registra en consola)
+    notifications.ts      ← emails de turnos y recordatorios 24 h antes
+    messaging.ts          ← canales de envío: SMTP y WhatsApp Cloud API
+    email-template.ts     ← diseño común de los emails (colores de clinicConfig)
     uploads.ts            ← subida de imágenes (/public/uploads)
     password.ts           ← hasheo de contraseñas (bcrypt, costo 12)
     tokens.ts             ← tokens de un solo uso (verificar email, restablecer contraseña)
@@ -39,7 +41,7 @@ src/
     (site)/               ← sitio público: /, /reservar, /ingresar, /registro, /mis-turnos, /mi-cuenta,
                             /verificar, /olvide-mi-contrasena, /restablecer
     admin/                ← panel: agenda, turnos, servicios, profesionales, horarios, coberturas, galería, lista de espera
-    api/                  ← Auth.js y descarga de .ics
+    api/                  ← Auth.js, descarga de .ics y cron de recordatorios
   components/             ← ui/, site/, booking/, admin/, auth/
 prisma/
   schema.prisma           ← esquema de datos
@@ -47,6 +49,7 @@ prisma/
   seed.ts                 ← consultorio de ejemplo
 tests/                    ← tests de Vitest
 docker-compose.yml        ← Postgres 16 para desarrollo
+vercel.json               ← cron de recordatorios en Vercel
 ```
 
 ## Roles
@@ -76,7 +79,7 @@ docker-compose.yml        ← Postgres 16 para desarrollo
 - **ProfessionalService**: qué servicios atiende cada profesional.
 - **AvailabilityRule**: franja semanal (día, desde, hasta, intervalo entre inicios de turno).
 - **TimeOff**: bloqueos puntuales (vacaciones, licencias, feriados, pausas).
-- **Appointment**: paciente + profesional + servicio + inicio/fin; estado `PENDING | CONFIRMED | COMPLETED | CANCELLED | NO_SHOW`.
+- **Appointment**: paciente + profesional + servicio + inicio/fin; estado `PENDING | CONFIRMED | COMPLETED | CANCELLED | NO_SHOW`; `reminderSentAt` guarda cuándo se envió el recordatorio.
 - **Insurance**: obras sociales, prepagas y particular, con condiciones.
 - **GalleryImage**: fotos del espacio y del equipo.
 - **WaitlistEntry**: pedidos de aviso cuando se libera un lugar (`PENDING_CONFIRMATION | OPEN | NOTIFIED | CLOSED`).
@@ -115,6 +118,34 @@ Política: el paciente cancela o reprograma online hasta `cancellationHours` ant
 5. En el panel: contador en el menú, alerta en la agenda cuando hay lugares liberados que nadie tomó, historial de avisos por horario con el estado de cada canal y botón **Ofrecer próximo turno** para enviar un aviso manual con el siguiente horario libre que no se le haya ofrecido.
 
 Los avisos se envían después de responder al usuario (`after` de Next.js), así que una cancelación no se demora aunque el SMTP sea lento. La lógica está en `src/lib/waitlist.ts` y los canales en `src/lib/messaging.ts`.
+
+## Avisos de turnos
+
+El paciente recibe un email, con los colores de `clinicConfig`, en estos casos:
+
+| Cuándo | Adjunta `.ics` |
+|---|---|
+| Reserva un turno (o queda pendiente, si `autoConfirm` es `false`) | Sí |
+| Se reprograma, desde *Mis turnos* o desde el panel | Sí |
+| Se cancela: el texto cambia si lo canceló el paciente o el consultorio | No |
+| El consultorio lo marca *Confirmado*, *Asistió* o *Ausente* | No |
+
+Los turnos que ya pasaron no generan avisos de cancelación ni de confirmación. Los emails salen después de responder (`after`), y si uno falla se registra en la consola sin afectar el turno. Los textos están en `src/lib/notifications.ts`.
+
+### Recordatorio 24 h antes
+
+Un cron llama cada hora a `GET /api/cron/recordatorios` con el encabezado `Authorization: Bearer CRON_SECRET`. La ruta manda email y WhatsApp a los turnos **confirmados** que empiezan en las próximas 24 h, y los marca en `reminderSentAt` para no repetir. Si fallan los dos canales, reintenta en la corrida siguiente. Quien reservó con menos de 24 h de anticipación no lo recibe, porque acaba de recibir la confirmación. Responde `{ sent, failed, skipped }`.
+
+- **Vercel**: `vercel.json` ya tiene el cron. Cargá `CRON_SECRET` en las variables del proyecto y Vercel lo manda solo. **El plan Hobby solo permite crons diarios y con este el deploy falla**: hace falta el plan Pro, o borrar `vercel.json` y llamar a la ruta desde un cron externo.
+- **Railway**: creá un servicio aparte con *Cron Schedule* `0 * * * *`, las variables `APP_URL` y `CRON_SECRET`, la imagen `curlimages/curl` y este comando:
+  ```bash
+  sh -c 'curl -fsS -H "Authorization: Bearer $CRON_SECRET" "$APP_URL/api/cron/recordatorios"'
+  ```
+- **VPS**: con `crontab -e`. Guardá el encabezado en un archivo que solo lea tu usuario (`chmod 600`), así el secreto no queda a la vista en la lista de procesos:
+  ```bash
+  # ~/.cron-recordatorios contiene una línea: Authorization: Bearer EL_SECRETO
+  0 * * * * curl -fsS -H @$HOME/.cron-recordatorios https://tudominio.com/api/cron/recordatorios
+  ```
 
 ## Puesta en marcha local
 
@@ -209,7 +240,9 @@ Cada canal se activa al completar sus variables. Sin configurar, los avisos igua
 | `EMAIL_FROM` | Remitente, por ejemplo `Espacio Raíz <turnos@tudominio.com>` |
 | `WHATSAPP_TOKEN` | Token de acceso de la app de Meta (idealmente de un usuario del sistema) |
 | `WHATSAPP_PHONE_NUMBER_ID` | ID del número emisor (WhatsApp Manager → API Setup) |
-| `WHATSAPP_TEMPLATE` | Nombre de la plantilla aprobada |
+| `WHATSAPP_TEMPLATE` | Plantilla aprobada para la lista de espera |
+| `WHATSAPP_REMINDER_TEMPLATE` | Plantilla aprobada para el recordatorio 24 h antes |
+| `CRON_SECRET` | Secreto de la ruta de recordatorios (mínimo 16 caracteres). Sin él, no se envían |
 | `WHATSAPP_TEMPLATE_LANG` | Idioma de la plantilla (por defecto `es_AR`) |
 | `WHATSAPP_API_VERSION` | Versión de Graph API (por defecto `v26.0`) |
 
@@ -222,7 +255,11 @@ Cada canal se activa al completar sus variables. Sin configurar, los avisos igua
    ```
    Hola {{1}}, se liberó un lugar para {{2}} el {{3}}. Si te sirve, reservalo acá: {{4}}. Es para quien confirme primero.
    ```
-3. Cuando esté aprobada, completá `WHATSAPP_TEMPLATE` con su nombre y cargá el token y el ID del número.
+3. Creá otra para el recordatorio, también con 4 variables:
+   ```
+   Hola {{1}}, te recordamos tu turno de {{2}} el {{3}}. Podés ver el detalle acá: {{4}}. ¡Te esperamos!
+   ```
+4. Cuando estén aprobadas, completá `WHATSAPP_TEMPLATE` y `WHATSAPP_REMINDER_TEMPLATE` con sus nombres, y cargá el token y el ID del número.
 
 Los teléfonos se normalizan al formato argentino de celular (`549` + área + número). Para otro país, ajustá `toWhatsAppNumber` en `src/lib/messaging.ts`.
 
@@ -254,4 +291,4 @@ Quien entra con Google queda como paciente; si el email ya existía, se vincula 
 - **Bases anteriores en SQLite**: los datos no se pasan solos. La migración inicial arranca con una base vacía.
 - **Cuentas existentes**: `emailVerified` arranca vacío en las cuentas que ya existían, así que sus titulares tienen que confirmar el email antes de reservar (desde *Mis turnos* → *Reenviar email*). Configurá el SMTP y `APP_URL` antes de publicar: sin ellos, nadie que se registre puede confirmar su email.
 - Las fotos se guardan en `public/uploads`. En hostings sin disco persistente (Vercel), reemplazá `saveUpload` en `src/lib/uploads.ts` por S3, R2 o Vercel Blob.
-- Para enviar recordatorios por email o WhatsApp, implementá los canales en `src/lib/notifications.ts` y programá un cron que busque turnos de las próximas 24 h.
+- Para los recordatorios, cargá `CRON_SECRET` y activá el cron (ver *Recordatorio 24 h antes*).

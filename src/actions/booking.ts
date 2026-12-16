@@ -94,10 +94,12 @@ export async function bookAppointment(_: FormState, formData: FormData): Promise
     return { ok: false, message: "No pudimos registrar el turno. Probá de nuevo en unos segundos." };
   }
 
-  await notify(
-    d.reschedule
-      ? { type: "APPOINTMENT_RESCHEDULED", appointmentId, previousId: d.reschedule }
-      : { type: "APPOINTMENT_BOOKED", appointmentId },
+  after(() =>
+    notify(
+      d.reschedule
+        ? { type: "APPOINTMENT_RESCHEDULED", appointmentId, previousId: d.reschedule }
+        : { type: "APPOINTMENT_BOOKED", appointmentId },
+    ),
   );
   await closeWaitlistOnBooking({
     userId: user.id,
@@ -128,7 +130,7 @@ export async function cancelOwnAppointment(formData: FormData) {
     where: { id },
     data: { status: "CANCELLED", cancelledAt: new Date() },
   });
-  await notify({ type: "APPOINTMENT_CANCELLED", appointmentId: id, by: "PATIENT" });
+  after(() => notify({ type: "APPOINTMENT_CANCELLED", appointmentId: id, by: "PATIENT" }));
   after(() => offerReleasedSlot(appt).catch((e) => console.error("[lista de espera]", e)));
   revalidatePath("/mis-turnos");
   revalidatePath("/admin");

@@ -21,16 +21,17 @@ export async function setAppointmentStatus(formData: FormData) {
   const id = String(formData.get("id"));
   const status = z.enum(APPOINTMENT_STATUSES).parse(formData.get("status"));
   const appt = await loadAppointment(id);
+  if (appt.status === status) return; // doble clic: no se repite el aviso
 
   await prisma.appointment.update({
     where: { id },
     data: { status, cancelledAt: status === "CANCELLED" ? new Date() : null },
   });
-  if (status === "CANCELLED" && appt.status !== "CANCELLED") {
-    await notify({ type: "APPOINTMENT_CANCELLED", appointmentId: id, by: "STAFF" });
+  if (status === "CANCELLED") {
+    after(() => notify({ type: "APPOINTMENT_CANCELLED", appointmentId: id, by: "STAFF" }));
     after(() => offerReleasedSlot(appt).catch((e) => console.error("[lista de espera]", e)));
   } else {
-    await notify({ type: "APPOINTMENT_STATUS_CHANGED", appointmentId: id, status });
+    after(() => notify({ type: "APPOINTMENT_STATUS_CHANGED", appointmentId: id, status }));
   }
   revalidatePath("/admin", "layout");
 }
@@ -57,7 +58,7 @@ export async function staffReschedule(_: FormState, formData: FormData): Promise
       notes: appt.notes,
       replaceAppointmentId: appt.id,
     });
-    await notify({ type: "APPOINTMENT_RESCHEDULED", appointmentId: created.id, previousId: appt.id });
+    after(() => notify({ type: "APPOINTMENT_RESCHEDULED", appointmentId: created.id, previousId: appt.id }));
     after(() => offerReleasedSlot(appt).catch((e) => console.error("[lista de espera]", e)));
   } catch (e) {
     if (e instanceof BookingError) return { ok: false, message: e.message };

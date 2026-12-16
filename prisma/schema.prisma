@@ -223,6 +223,8 @@ model Appointment {
   coverage       String?
   notes          String?
   cancelledAt    DateTime?
+  /// Cuándo se envió el recordatorio previo (null = sin enviar).
+  reminderSentAt DateTime?
   createdAt      DateTime            @default(now())
   updatedAt      DateTime            @updatedAt
 

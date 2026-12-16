@@ -10,16 +10,18 @@ import { env } from "@/lib/env";
  *
  * Email:    SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, EMAIL_FROM
  * WhatsApp: WHATSAPP_TOKEN, WHATSAPP_PHONE_NUMBER_ID, WHATSAPP_TEMPLATE
- *           (+ opcionales WHATSAPP_TEMPLATE_LANG, WHATSAPP_API_VERSION)
+ *           (+ WHATSAPP_REMINDER_TEMPLATE para los recordatorios, y opcionales
+ *           WHATSAPP_TEMPLATE_LANG, WHATSAPP_API_VERSION)
  */
 
 export type SendStatus = "SENT" | "SKIPPED" | "FAILED";
 export type SendResult = { status: SendStatus; error?: string };
 
 export const emailEnabled = Boolean(env.SMTP_HOST && env.EMAIL_FROM);
-export const whatsappEnabled = Boolean(
-  env.WHATSAPP_TOKEN && env.WHATSAPP_PHONE_NUMBER_ID && env.WHATSAPP_TEMPLATE,
-);
+const whatsappReady = (template: string | undefined) =>
+  Boolean(env.WHATSAPP_TOKEN && env.WHATSAPP_PHONE_NUMBER_ID && template);
+/** Avisos de la lista de espera por WhatsApp. */
+export const whatsappEnabled = whatsappReady(env.WHATSAPP_TEMPLATE);
 
 let transporter: Transporter | null = null;
 function getTransporter() {
@@ -34,7 +36,15 @@ function getTransporter() {
   return transporter;
 }
 
-export async function sendEmail(msg: { to: string; subject: string; text: string; html: string }): Promise<SendResult> {
+type Email = {
+  to: string;
+  subject: string;
+  text: string;
+  html: string;
+  attachments?: { filename: string; content: string; contentType: string }[];
+};
+
+export async function sendEmail(msg: Email): Promise<SendResult> {
   if (!emailEnabled) {
     console.info(`[email sin configurar] Para: ${msg.to}\nAsunto: ${msg.subject}\n${msg.text}\n`);
     return { status: "SKIPPED" };
@@ -46,6 +56,7 @@ export async function sendEmail(msg: { to: string; subject: string; text: string
       subject: msg.subject,
       text: msg.text,
       html: msg.html,
+      attachments: msg.attachments,
     });
     return { status: "SENT" };
   } catch (e) {
@@ -68,10 +79,15 @@ export function toWhatsAppNumber(phone: string) {
  * Envía un mensaje de plantilla (obligatorio para escribirle a alguien que no
  * escribió en las últimas 24 h). La plantilla debe estar aprobada en Meta con
  * 4 variables en el cuerpo: {{1}} nombre, {{2}} servicio, {{3}} fecha y hora,
- * {{4}} enlace para reservar.
+ * {{4}} enlace (para reservar, o a Mis turnos en el recordatorio).
  */
-export async function sendWhatsAppTemplate(msg: { to: string; params: string[]; preview: string }): Promise<SendResult> {
-  if (!whatsappEnabled) {
+export async function sendWhatsAppTemplate(msg: {
+  to: string;
+  template: string | undefined;
+  params: string[];
+  preview: string;
+}): Promise<SendResult> {
+  if (!whatsappReady(msg.template)) {
     console.info(`[whatsapp sin configurar] Para: ${msg.to}\n${msg.preview}\n`);
     return { status: "SKIPPED" };
   }
@@ -85,7 +101,7 @@ export async function sendWhatsAppTemplate(msg: { to: string; params: string[]; 
         to: toWhatsAppNumber(msg.to),
         type: "template",
         template: {
-          name: env.WHATSAPP_TEMPLATE,
+          name: msg.template,
           language: { code: env.WHATSAPP_TEMPLATE_LANG },
           components: [{ type: "body", parameters: msg.params.map((text) => ({ type: "text", text })) }],
         },

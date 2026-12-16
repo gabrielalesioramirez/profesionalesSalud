@@ -38,8 +38,12 @@ function buildSchema(production: boolean) {
     WHATSAPP_TOKEN: optional,
     WHATSAPP_PHONE_NUMBER_ID: optional,
     WHATSAPP_TEMPLATE: optional,
+    WHATSAPP_REMINDER_TEMPLATE: optional,
     WHATSAPP_TEMPLATE_LANG: z.string().default("es_AR"),
     WHATSAPP_API_VERSION: z.string().default("v26.0"),
+
+    // Sin él, la ruta de recordatorios rechaza todos los pedidos.
+    CRON_SECRET: z.string().min(16, "es muy corto (mínimo 16 caracteres)").optional(),
   });
 }
 
