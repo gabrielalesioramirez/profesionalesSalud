@@ -2,9 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "@/lib/db";
 import { hashPassword, verifyPassword } from "@/lib/password";
 import { issueToken } from "@/lib/tokens";
-import { form, mockNext, RedirectError, resetDb } from "./helpers";
+import { form, RedirectError, resetDb } from "./helpers";
 
-mockNext();
 // `after` corre al terminar la respuesta; en tests lo esperamos para poder revisar el resultado.
 const pending = vi.hoisted(() => [] as Promise<unknown>[]);
 vi.mock("next/server", () => ({ after: (fn: () => unknown) => pending.push(Promise.resolve(fn())) }));

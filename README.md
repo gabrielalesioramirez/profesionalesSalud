@@ -191,7 +191,7 @@ Un cron llama cada hora a `GET /api/cron/recordatorios` con el encabezado `Autho
 
 ## Puesta en marcha local
 
-Requisitos: Node 22 o superior y [Docker Desktop](https://www.docker.com/products/docker-desktop/) (o un Postgres 16 propio: en ese caso, poné su URL en `DATABASE_URL` y salteá `docker compose`).
+Requisitos: Node 22.12 o superior y [Docker Desktop](https://www.docker.com/products/docker-desktop/) (o un Postgres 16 propio: en ese caso, poné su URL en `DATABASE_URL` y salteá `docker compose`).
 
 ```powershell
 npm install
@@ -381,7 +381,7 @@ Según el hosting:
 
 - **Vercel**: el comando de build es `npm run db:deploy && npm run build`. Necesita un Postgres externo (Neon, Supabase, Railway), fotos en S3 o R2 y, por el cron de cada hora, el plan Pro (ver *Recordatorio 24 h antes*).
 - **Railway**: un servicio para el sitio, uno de Postgres y otro para el cron. Poné `npm run db:deploy` como *Pre-deploy command* y `/api/health` como *Healthcheck path*. Sin S3 hace falta un volumen en `public/uploads`.
-- **VPS**: Node 22, Postgres 16 y un proxy con HTTPS (Nginx o Caddy) que reescriba `x-forwarded-for`; definí `AUTH_TRUST_HOST=true`.
+- **VPS**: Node 22.12 o superior, Postgres 16 y un proxy con HTTPS (Nginx o Caddy) que reescriba `x-forwarded-for`; definí `AUTH_TRUST_HOST=true`.
 
 ### Checklist de puesta en producción
 

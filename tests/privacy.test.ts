@@ -1,9 +1,8 @@
 import type { User } from "@prisma/client";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "@/lib/db";
-import { form, mockNext, RedirectError, resetDb } from "./helpers";
+import { form, RedirectError, resetDb } from "./helpers";
 
-mockNext();
 const pending = vi.hoisted(() => [] as Promise<unknown>[]);
 vi.mock("next/server", () => ({ after: (fn: () => unknown) => pending.push(Promise.resolve(fn())) }));
 vi.mock("@/auth", () => ({

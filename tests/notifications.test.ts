@@ -1,9 +1,8 @@
 import type { AppointmentStatus } from "@prisma/client";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "@/lib/db";
-import { form, mockNext, resetDb } from "./helpers";
+import { form, resetDb } from "./helpers";
 
-mockNext();
 const pending = vi.hoisted(() => [] as (() => unknown)[]);
 vi.mock("next/server", () => ({ after: (fn: () => unknown) => pending.push(fn) }));
 vi.mock("@/auth", () => ({ auth: async () => null }));

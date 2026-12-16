@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { form, mockNext } from "./helpers";
+import { form } from "./helpers";
 
-mockNext();
 vi.mock("next/server", () => ({ after: () => {} }));
 vi.mock("@/auth", () => ({ auth: async () => null }));
 const current = vi.hoisted(() => ({ user: null as null | Record<string, unknown> }));

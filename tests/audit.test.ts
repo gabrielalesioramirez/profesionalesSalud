@@ -1,9 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "@/lib/db";
 import { addDays, todayKey, weekdayOf, zonedDate } from "@/lib/time";
-import { form, mockNext, RedirectError, resetDb } from "./helpers";
+import { form, RedirectError, resetDb } from "./helpers";
 
-mockNext();
 vi.mock("next/server", () => ({ after: () => {} }));
 vi.mock("@/auth", () => ({ auth: async () => null }));
 const me = vi.hoisted(() => ({ id: "", patient: null as object | null }));

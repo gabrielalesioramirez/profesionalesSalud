@@ -54,7 +54,7 @@
     "tsx": "^4.23.16",
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.76.0",
-    "vitest": "^3.2.7"
+    "vitest": "^5.1.2"
   },
   "overrides": {
     "next-auth": {
@@ -71,6 +71,6 @@
     "prisma@6.19.3": true
   },
   "engines": {
-    "node": ">=22"
+    "node": ">=22.12"
   }
 }

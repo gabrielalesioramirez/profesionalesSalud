@@ -22,15 +22,14 @@ export class RedirectError extends Error {
   }
 }
 
-export function mockNext() {
-  vi.mock("next/navigation", () => ({
-    redirect: (url: string) => {
-      throw new RedirectError(url);
-    },
-  }));
-  vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
-  vi.mock("next/headers", () => ({ headers: async () => new Headers({ "x-forwarded-for": "203.0.113.7" }) }));
-}
+// Importar este archivo alcanza para reemplazar estos módulos de Next.
+vi.mock("next/navigation", () => ({
+  redirect: (url: string) => {
+    throw new RedirectError(url);
+  },
+}));
+vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
+vi.mock("next/headers", () => ({ headers: async () => new Headers({ "x-forwarded-for": "203.0.113.7" }) }));
 
 export function form(data: Record<string, string>) {
   const fd = new FormData();

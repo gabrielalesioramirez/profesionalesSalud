@@ -1,9 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "@/lib/db";
 import { hashPassword, verifyPassword } from "@/lib/password";
-import { form, mockNext, RedirectError, resetDb } from "./helpers";
+import { form, RedirectError, resetDb } from "./helpers";
 
-mockNext();
 vi.mock("@/auth", () => ({ auth: async () => null }));
 const me = vi.hoisted(() => ({ id: "" }));
 vi.mock("@/lib/session", async (orig) => ({
