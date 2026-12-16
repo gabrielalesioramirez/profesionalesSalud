@@ -51,7 +51,14 @@ export function SiteFooter() {
         </div>
       </div>
       <div className="container-page border-t border-line py-5 text-xs text-muted">
-        © {new Date().getFullYear()} {clinicConfig.name}. Todos los profesionales están matriculados.
+        © {new Date().getFullYear()} {clinicConfig.name}. Todos los profesionales están matriculados.{" "}
+        <Link href="/privacidad" className="underline underline-offset-2">
+          Privacidad
+        </Link>{" "}
+        ·{" "}
+        <Link href="/terminos" className="underline underline-offset-2">
+          Términos
+        </Link>
       </div>
     </footer>
   );

@@ -11,13 +11,16 @@ Molde reutilizable para consultorios de kinesiología, psicología, estética y 
 | Base de datos | **Prisma 6** + **PostgreSQL 16**, con migraciones | El mismo motor en desarrollo (Docker) y en producción |
 | Auth | **Auth.js v5** (Google OAuth + email/contraseña, sesión JWT) | Dos roles: `PATIENT` y `ADMIN`; verificación de email y recuperación de contraseña |
 | Estilos | **Tailwind CSS 4** con paleta en variables CSS | Se cambia la marca desde un solo archivo |
+| Emails y WhatsApp | **nodemailer** (cualquier SMTP) y WhatsApp Cloud API | Confirmaciones, recordatorios y lista de espera, sin atarse a un proveedor |
+| Fotos | Disco o **S3 / Cloudflare R2** | Se elige con variables de entorno |
+| Seguridad | **Cloudflare Turnstile** (captcha) y **Sentry** (errores), opcionales | Se activan al cargar sus claves |
 | Calidad | **ESLint** + **Prettier**, **Vitest** y **Playwright**, con CI en GitHub Actions | Los tests usan bases propias en el mismo Postgres |
 
 ## Estructura
 
 ```
 src/
-  config/clinic.ts        ← ÚNICO archivo a editar por consultorio (nombre, contacto, paleta, políticas, FAQ)
+  config/clinic.ts        ← ÚNICO archivo a editar por consultorio (nombre, contacto, paleta, políticas, textos legales, FAQ)
   auth.ts                 ← Auth.js: Google + credenciales, rol en la sesión
   lib/
     availability.ts       ← motor de disponibilidad y cupos
@@ -31,6 +34,8 @@ src/
     uploads.ts            ← subida de imágenes (S3/R2 o /public/uploads)
     log.ts                ← logError: consola y, si está configurado, Sentry
     audit.ts              ← registro de auditoría
+    consent.ts            ← consentimiento: versión vigente y cómo se registra
+    privacy.ts            ← descarga y anonimización de los datos de un paciente
     password.ts           ← hasheo de contraseñas (bcrypt, costo 12)
     tokens.ts             ← tokens de un solo uso (verificar email, restablecer contraseña)
     account-emails.ts     ← emails de verificación y de recuperación
@@ -41,9 +46,9 @@ src/
   actions/                ← Server Actions (reserva, perfil, auth, ABM del panel)
   app/
     (site)/               ← sitio público: /, /reservar, /ingresar, /registro, /mis-turnos, /mi-cuenta,
-                            /verificar, /olvide-mi-contrasena, /restablecer
+                            /verificar, /olvide-mi-contrasena, /restablecer, /privacidad, /terminos
     admin/                ← panel: agenda, turnos, servicios, profesionales, horarios, coberturas, galería, lista de espera, auditoría
-    api/                  ← Auth.js, descarga de .ics, cron de recordatorios y health check
+    api/                  ← Auth.js, descarga de .ics y de los datos del paciente, cron de recordatorios y health check
   components/             ← ui/, site/, booking/, admin/, auth/
 prisma/
   schema.prisma           ← esquema de datos
@@ -58,7 +63,7 @@ vercel.json               ← cron de recordatorios en Vercel
 
 ## Roles
 
-- **Paciente (`PATIENT`)**: reserva, reprograma y cancela sus turnos; edita su perfil.
+- **Paciente (`PATIENT`)**: reserva, reprograma y cancela sus turnos; edita su perfil, descarga sus datos y puede eliminar su cuenta.
 - **Administración (`ADMIN`)**: una única cuenta de gestión del consultorio. Hace ABM de servicios, profesionales, horarios, coberturas y galería; ve la agenda separada por calendario de cada profesional y configura el límite de pacientes del local. **No puede reservar turnos.**
 - Desde *Profesionales y horarios* se carga el listado de profesionales. A cada uno se le puede dar acceso a la cuenta de administración con un email y una contraseña propios; todos los accesos tienen los mismos permisos. Al quitar el email, la cuenta vuelve a ser de paciente. Siempre queda al menos una cuenta admin.
 
@@ -70,13 +75,32 @@ vercel.json               ← cron de recordatorios en Vercel
 - **Sesiones**: cada usuario tiene `sessionVersion`, que viaja en el JWT. Al cambiar la contraseña o el rol se incrementa y todas las sesiones abiertas de esa cuenta quedan cerradas.
 - **Acceso al panel con un email existente**: si la cuenta tiene turnos activos como paciente, no se promueve. Si su email no está verificado (cualquiera pudo registrarla antes que el profesional), hay que cargar una contraseña nueva: la anterior se descarta y se cierran sus sesiones.
 - **Google con un email registrado sin verificar**: al entrar con Google se descarta la contraseña que tenía esa cuenta (nadie había probado ser dueño del email) y se cierran sus sesiones.
-- **Rate limit** (`src/lib/rate-limit.ts`): ventana fija con contadores en la tabla `RateLimit`, así que cuenta bien aunque haya varias instancias. Límites: login 5 cada 15 min por IP + email, registro 3/h por IP, recuperar contraseña 5/h por IP, reenviar verificación 5/h, lista de espera 5/h por IP y reservas 20/h por paciente. La IP sale de `x-forwarded-for`: solo es confiable detrás de un proxy que lo reescriba (Vercel, Nginx, Cloudflare).
+- **Rate limit** (`src/lib/rate-limit.ts`): ventana fija con contadores en la tabla `RateLimit`, así que cuenta bien aunque haya varias instancias. Límites: login 5 cada 15 min por IP + email, registro 3/h por IP, recuperar contraseña 5/h por IP, reenviar verificación 5/h, lista de espera 5/h por IP, reservas 20/h por paciente y eliminar la cuenta 5 cada 15 min. La IP sale de `x-forwarded-for`: solo es confiable detrás de un proxy que lo reescriba (Vercel, Nginx, Cloudflare).
 - **Captcha** (Cloudflare Turnstile): en registro, recuperar contraseña y lista de espera sin cuenta. Se activa al cargar `TURNSTILE_SITE_KEY` y `TURNSTILE_SECRET_KEY` y se valida en el servidor; si Cloudflare no responde, se rechaza.
 - Las contraseñas se guardan con bcrypt (costo 12). Los emails salen por el SMTP configurado (ver *Avisos automáticos*); sin SMTP, el enlace se imprime en la consola.
 
+## Legal y privacidad
+
+Pensado para la Ley 25.326 de Protección de Datos Personales. El código resuelve la parte técnica; los textos son una base que **tiene que revisar un abogado**.
+
+- **Textos**: `/privacidad` y `/terminos` salen de `clinicConfig.legal`. Lo que requiere una decisión legal está marcado con `TODO legal`: los que van entre corchetes se ven en el sitio hasta completarlos, y los comentarios explican el resto. Para encontrarlos: `git grep "TODO legal" src`.
+- **Consentimiento**: la casilla es obligatoria al registrarse y al anotarse en la lista de espera, nunca viene marcada y se valida en el servidor. Se guardan `consentAt` y `consentVersion`.
+- **Google y cuentas anteriores**: no pasan por el formulario de registro, así que se les pide el consentimiento en *Mis turnos* y antes de confirmar una reserva. Sin aceptarlo pueden ver y cancelar sus turnos, pero no reservar ni reprogramar.
+- **Cambiar los textos**: actualizá también `clinicConfig.legal.version`. Todos los pacientes van a tener que aceptar la versión nueva antes de su próxima reserva. Git conserva las versiones anteriores.
+- **Descargar mis datos** (*Mi cuenta*): un JSON con la cuenta, los turnos, los pedidos de lista de espera y la actividad registrada. No incluye contraseñas ni datos de otras personas.
+- **Eliminar mi cuenta** (*Mi cuenta*): pide la contraseña, o el email si entra con Google, y no se puede deshacer.
+  - Borra nombre, email, teléfono, foto, cobertura, número de afiliado, notas, comentarios y cobertura de cada turno, pedidos de lista de espera y enlaces pendientes, y cierra las sesiones.
+  - Cancela los turnos próximos y ofrece esos lugares a la lista de espera.
+  - Conserva los turnos con fecha, servicio, profesional y estado, a nombre de “Cuenta eliminada”.
+  - No alcanza a las copias de seguridad, a los emails y WhatsApp ya enviados ni a la historia clínica que el consultorio lleve aparte.
+- **Cuentas de administración**: no tienen esa opción; se gestionan desde el panel.
+- **Lista de espera sin cuenta**: quien la usó tiene que pedir el acceso o la baja por email. El pedido se elimina desde *Panel → Lista de espera*.
+
+Si agregás un campo con datos personales, sumalo a `exportUserData` y `anonymizeUser` (`src/lib/privacy.ts`).
+
 ## Esquema de datos
 
-- **User**: pacientes, profesionales y admins (rol, teléfono, cobertura, nº de afiliado, notas, `emailVerified`, `sessionVersion`).
+- **User**: pacientes, profesionales y admins (rol, teléfono, cobertura, nº de afiliado, notas, `emailVerified`, `sessionVersion`, `consentAt`, `consentVersion`). `deletedAt` marca una cuenta eliminada por su titular, ya anonimizada.
 - **VerificationToken**: tokens de un solo uso (`VERIFY_EMAIL`, `RESET_PASSWORD`), guardados como hash, con vencimiento y fecha de uso.
 - **Professional**: perfil público (título, matrícula, especialidad, bio, foto) y cuenta de acceso opcional (`userId`). `deletedAt` marca el borrado lógico.
 - **Service**: nombre, categoría, duración, **capacity** (pacientes por turno), modalidad, precio orientativo, activo.
@@ -86,7 +110,7 @@ vercel.json               ← cron de recordatorios en Vercel
 - **Appointment**: paciente + profesional + servicio + inicio/fin; estado `PENDING | CONFIRMED | COMPLETED | CANCELLED | NO_SHOW`; `reminderSentAt` guarda cuándo se envió el recordatorio.
 - **Insurance**: obras sociales, prepagas y particular, con condiciones.
 - **GalleryImage**: fotos del espacio y del equipo.
-- **WaitlistEntry**: pedidos de aviso cuando se libera un lugar (`PENDING_CONFIRMATION | OPEN | NOTIFIED | CLOSED`).
+- **WaitlistEntry**: pedidos de aviso cuando se libera un lugar (`PENDING_CONFIRMATION | OPEN | NOTIFIED | CLOSED`), con el consentimiento de quien se anotó.
 - **RateLimit**: contadores del rate limit (clave, cantidad, fin de la ventana).
 - **AuditLog**: registro de auditoría (`actorId`, `action`, `entity`, `entityId`, `data`, `createdAt`). Sin claves foráneas, para que sobreviva a lo que se borra.
 - **ClinicSettings**: configuración editable desde el panel; `maxConcurrentPatients` es la cantidad de pacientes que puede haber en el local al mismo tiempo (0 = sin límite).
@@ -98,7 +122,7 @@ Los roles, estados, modalidades y categorías son `enum` de Prisma: la base rech
 - Los turnos son historia clínica: la base impide (`onDelete: Restrict`) borrar un paciente, un profesional o un servicio que tenga turnos.
 - **Profesionales**: *Eliminar* borra del todo a quien nunca tuvo turnos. Si tiene historial, es un borrado lógico: sale del sitio y del panel, pierde el acceso y sus horarios, y sus turnos pasados se conservan con su nombre. Con turnos próximos no se puede eliminar.
 - **Servicios**: con turnos no se eliminan, se desactivan.
-- **Pacientes**: el panel no tiene opción para borrarlos.
+- **Pacientes**: el panel no tiene opción para borrarlos. Cada uno puede eliminar su cuenta: se anonimiza y sus turnos quedan (ver *Legal y privacidad*).
 
 ### Auditoría
 
@@ -107,6 +131,7 @@ Los roles, estados, modalidades y categorías son `enum` de Prisma: la base rech
 - cambió el estado de un turno (también si lo canceló el paciente) o de un pedido de lista de espera;
 - reprogramó un turno;
 - dio o quitó acceso al panel, o cambió la contraseña de un acceso desde ahí;
+- eliminó su propia cuenta de paciente;
 - eliminó un profesional, servicio, cobertura, imagen, franja horaria, bloqueo o pedido de lista de espera.
 
 Cada registro se guarda en la misma transacción que el cambio, y en `data` no van nombres, contacto ni notas de pacientes. La tabla no se depura sola.
@@ -222,6 +247,7 @@ Editá `prisma/schema.prisma` y ejecutá `npm run db:migrate -- --name descripci
 | `npm run db:deploy` | Aplica las migraciones pendientes (producción, o la primera vez en local) |
 | `npm run db:reset` | **Borra toda la base**, la recrea y carga los datos de ejemplo. Solo para desarrollo |
 | `npm run db:seed` | Reemplaza los datos por los de ejemplo. Solo para desarrollo |
+| `npm run db:studio` | Abre Prisma Studio para ver y editar la base |
 
 ### Chequeos
 
@@ -236,7 +262,7 @@ npm test
 
 #### Pruebas de punta a punta
 
-Playwright recorre registro → verificación → reserva → cancelación, y el cambio de estado de un turno desde el panel. Levanta el build de producción en el puerto 3100 con la base `consultorio_e2e` (se cambia con `E2E_DATABASE_URL`), que **se vacía en cada corrida**, y recibe los emails en un servidor local. No usa los servicios externos de tu `.env`.
+Playwright recorre registro → verificación → reserva → cancelación → eliminación de la cuenta, y el cambio de estado de un turno desde el panel. Levanta el build de producción en el puerto 3100 con la base `consultorio_e2e` (se cambia con `E2E_DATABASE_URL`), que **se vacía en cada corrida**, y recibe los emails en un servidor local. No usa los servicios externos de tu `.env`.
 
 ```bash
 npx playwright install chromium   # solo la primera vez
@@ -335,20 +361,66 @@ Quien entra con Google queda como paciente; si el email ya existía, se vincula 
 
 ## Adaptar a otro consultorio
 
-1. Editá `src/config/clinic.ts`: nombre, contacto, mapa, paleta (`theme`), política de cancelación, FAQ y textos del inicio.
+1. Editá `src/config/clinic.ts`: nombre, contacto, mapa, paleta (`theme`), política de cancelación, textos legales (`legal`), FAQ y textos del inicio.
 2. Cargá servicios, profesionales, horarios, coberturas y fotos desde `/admin`, o adaptá `prisma/seed.ts`.
 
 ## Producción
 
-- Configurá `DATABASE_URL`, `AUTH_SECRET` y `APP_URL` (las tres son obligatorias). En cada publicación, en este orden:
-  1. `npm ci`
-  2. `npm run build` (no necesita los secretos)
-  3. `npm run db:deploy` (aplica las migraciones pendientes con `prisma migrate deploy`)
-  4. `npm start`
+### Publicar una versión
 
-  En Vercel, el comando de build es `npm run db:deploy && npm run build`. Hacé una copia de la base antes de publicar una versión con migraciones.
-- **No ejecutes `db:seed` ni `db:reset` en producción**: borran los datos.
-- **Bases anteriores en SQLite**: los datos no se pasan solos. La migración inicial arranca con una base vacía.
-- **Cuentas existentes**: `emailVerified` arranca vacío en las cuentas que ya existían, así que sus titulares tienen que confirmar el email antes de reservar (desde *Mis turnos* → *Reenviar email*). Configurá el SMTP y `APP_URL` antes de publicar: sin ellos, nadie que se registre puede confirmar su email.
-- Las fotos se guardan en `public/uploads`. En hostings sin disco persistente (Vercel), configurá S3 o R2 (ver *Fotos*).
-- Para los recordatorios, cargá `CRON_SECRET` y activá el cron (ver *Recordatorio 24 h antes*).
+En cada publicación, en este orden:
+
+1. Copia de la base, si la versión trae migraciones.
+2. `npm ci`
+3. `npm run build` (no necesita los secretos, pero sí `S3_PUBLIC_URL` si usás un bucket)
+4. `npm run db:deploy` (aplica las migraciones pendientes con `prisma migrate deploy`)
+5. `npm start`
+
+Según el hosting:
+
+- **Vercel**: el comando de build es `npm run db:deploy && npm run build`. Necesita un Postgres externo (Neon, Supabase, Railway), fotos en S3 o R2 y, por el cron de cada hora, el plan Pro (ver *Recordatorio 24 h antes*).
+- **Railway**: un servicio para el sitio, uno de Postgres y otro para el cron. Poné `npm run db:deploy` como *Pre-deploy command* y `/api/health` como *Healthcheck path*. Sin S3 hace falta un volumen en `public/uploads`.
+- **VPS**: Node 22, Postgres 16 y un proxy con HTTPS (Nginx o Caddy) que reescriba `x-forwarded-for`; definí `AUTH_TRUST_HOST=true`.
+
+### Checklist de puesta en producción
+
+**Legal**
+
+- [ ] Un abogado revisó `/privacidad` y `/terminos`, y no queda ningún `TODO legal` (`git grep "TODO legal" src`).
+- [ ] El responsable y la base de datos están inscriptos en el **Registro Nacional de Bases de Datos Personales de la AAIP**. Se hace en línea por Trámites a Distancia (TAD): primero el [responsable](https://www.argentina.gob.ar/servicio/inscribir-un-responsable-de-bases-de-datos-personales-privadas) y después la base. Más información en [trámites de la AAIP](https://www.argentina.gob.ar/aaip/datospersonales/tramites). El número va en la política de privacidad.
+- [ ] Está definido si los turnos del sitio forman parte de la historia clínica, que la [Ley 26.529](https://www.argentina.gob.ar/normativa/nacional/160432/texto) (art. 18) obliga a guardar al menos 10 años. En ese caso, *Eliminar mi cuenta* no debería anonimizarlos antes.
+- [ ] Hay una persona a cargo de responder los pedidos de acceso, corrección y baja que lleguen por email.
+
+**Base de datos**
+
+- [ ] **Backups automáticos de Postgres**, como mínimo diarios, cifrados y guardados fuera del servidor de la base. Los proveedores administrados suelen incluirlos según el plan; en un VPS, `pg_dump -Fc` con cron.
+- [ ] Se probó restaurar una copia en otra base. Un backup que nunca se restauró no está comprobado.
+- [ ] El plazo de retención de las copias coincide con el que dice la política de privacidad. Si restaurás una copia, volvé a eliminar las cuentas que se dieron de baja después de hacerla.
+- [ ] La base no acepta conexiones públicas o exige TLS, y usa una contraseña propia (no la de `docker-compose.yml`).
+- [ ] **No se ejecutaron `db:seed` ni `db:reset`**: borran los datos y crean cuentas con contraseñas públicas.
+
+**Dominio y HTTPS**
+
+- [ ] El dominio propio apunta al hosting y responde por **HTTPS** con certificado de renovación automática; HTTP redirige a HTTPS.
+- [ ] `APP_URL` es `https://tudominio.com`, sin barra final.
+- [ ] El dominio está cargado en Google OAuth (origen y URI de redirección) y en Turnstile.
+
+**Variables de entorno** (detalle en *Variables de entorno*)
+
+- [ ] Obligatorias: `DATABASE_URL`, `AUTH_SECRET` (nuevo, distinto del de desarrollo) y `APP_URL`.
+- [ ] Email: `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` y `EMAIL_FROM`. Sin esto nadie que se registre con contraseña puede confirmar su email ni reservar. Configurá SPF y DKIM en el dominio para no caer en spam.
+- [ ] Recordatorios: `CRON_SECRET` y el cron activo.
+- [ ] Recomendadas: `TURNSTILE_SITE_KEY` y `TURNSTILE_SECRET_KEY`, `SENTRY_DSN`.
+- [ ] Según el caso: `S3_*` (obligatorias si el hosting no tiene disco persistente), `AUTH_GOOGLE_*` y `WHATSAPP_*` con las dos plantillas aprobadas por Meta.
+
+**Primer arranque**
+
+- [ ] Existe la primera cuenta admin. Registrate en el sitio, confirmá el email y promové esa cuenta en la base (por ejemplo con `npm run db:studio`, cambiando `role` a `ADMIN`); después volvé a ingresar. Las demás se crean desde el panel.
+- [ ] Servicios, profesionales, horarios, coberturas y límite del local cargados.
+- [ ] `/api/health` responde 200 y hay un monitor que lo consulta.
+- [ ] Prueba completa con un email real: registro, confirmación, reserva, recordatorio, cancelación, descarga de datos y baja.
+
+### Si venís de una versión anterior
+
+- **Bases en SQLite**: los datos no se pasan solos. La migración inicial arranca con una base vacía.
+- **Cuentas existentes**: `emailVerified` y el consentimiento arrancan vacíos, así que sus titulares tienen que confirmar el email (*Mis turnos* → *Reenviar email*) y aceptar la política antes de reservar.

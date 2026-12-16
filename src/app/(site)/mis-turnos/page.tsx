@@ -13,6 +13,8 @@ import { Card } from "@/components/ui/card";
 import { StatusBadge } from "@/components/ui/badge";
 import { Avatar } from "@/components/ui/avatar";
 import { ConfirmSubmit } from "@/components/ui/confirm-submit";
+import { ConsentCard } from "@/components/site/consent-card";
+import { hasConsent } from "@/lib/consent";
 import { ResendVerificationButton } from "@/components/auth/password-forms";
 
 export const metadata = { title: "Mis turnos" };
@@ -60,6 +62,12 @@ export default async function MyAppointmentsPage({ searchParams }: { searchParam
           </div>
           <ResendVerificationButton />
         </Card>
+      )}
+
+      {!hasConsent(user) && (
+        <div className="mb-6">
+          <ConsentCard />
+        </div>
       )}
 
       {highlight && (

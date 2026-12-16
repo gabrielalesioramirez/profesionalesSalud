@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import { joinWaitlist } from "@/actions/booking";
 import { Field, FormMessage, Input, Textarea } from "@/components/ui/field";
 import { SubmitButton } from "@/components/ui/submit-button";
+import { ConsentCheckbox } from "@/components/ui/consent-checkbox";
 import { Captcha } from "@/components/ui/captcha";
 
 export function WaitlistForm({
@@ -63,7 +64,8 @@ export function WaitlistForm({
           <Field label="Disponibilidad o comentarios" className="sm:col-span-2">
             <Textarea name="notes" rows={2} placeholder="Ej.: martes o jueves después de las 17 h" />
           </Field>
-          <div className="sm:col-span-2">
+          <div className="space-y-4 sm:col-span-2">
+            <ConsentCheckbox />
             <Captcha siteKey={captchaSiteKey} resetKey={state} />
           </div>
           <div className="sm:col-span-2 flex items-center gap-3">

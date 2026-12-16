@@ -20,11 +20,14 @@ vi.mock("@/lib/messaging", async (orig) => ({
   },
 }));
 
+const { clinicConfig } = await import("@/config/clinic");
+const consent = clinicConfig.legal.version;
 const { joinWaitlist } = await import("@/actions/booking");
 const { confirmWaitlistEntry, offerNextSlotToEntry } = await import("@/lib/waitlist");
 
 let serviceId: string;
-const join = (email = "carla@test.test") => joinWaitlist(null, form({ serviceId, name: "Carla Medina", email }));
+const join = (email = "carla@test.test") =>
+  joinWaitlist(null, form({ serviceId, name: "Carla Medina", email, consent }));
 
 beforeEach(async () => {
   await resetDb();
@@ -55,6 +58,17 @@ describe("lista de espera sin cuenta", () => {
     expect(await confirmWaitlistEntry(token)).toBe(false);
   });
 
+  it("exige el consentimiento y guarda la versión aceptada", async () => {
+    const data = { serviceId, name: "Carla Medina", email: "carla@test.test" };
+    expect((await joinWaitlist(null, form(data)))?.message).toMatch(/aceptar la política/);
+    expect((await joinWaitlist(null, form({ ...data, consent: "version-vieja" })))?.ok).toBe(false);
+    expect(await prisma.waitlistEntry.count()).toBe(0);
+    expect((await join())?.ok).toBe(true);
+    const entry = await prisma.waitlistEntry.findFirstOrThrow();
+    expect(entry.consentVersion).toBe(consent);
+    expect(entry.consentAt).toBeInstanceOf(Date);
+  });
+
   it("máximo 3 pedidos abiertos por email", async () => {
     for (let i = 0; i < 3; i++) expect((await join())?.ok).toBe(true);
     const res = await join();
@@ -72,7 +86,7 @@ describe("lista de espera con cuenta verificada", () => {
   it("con el email de la cuenta queda abierta enseguida y no manda confirmación", async () => {
     const u = await prisma.user.create({ data: { name: "Ana", email: "ana@test.test", emailVerified: new Date() } });
     current.user = { ...u };
-    await joinWaitlist(null, form({ serviceId, name: "Ana", email: "ana@test.test" }));
+    await joinWaitlist(null, form({ serviceId, name: "Ana", email: "ana@test.test", consent }));
     await Promise.all(pending);
     expect((await prisma.waitlistEntry.findFirstOrThrow()).status).toBe("OPEN");
     expect(sent).toHaveLength(0);

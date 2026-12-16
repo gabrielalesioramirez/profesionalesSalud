@@ -7,6 +7,7 @@ import { after } from "next/server";
 import { z } from "zod";
 import { signIn, signOut } from "@/auth";
 import { prisma } from "@/lib/db";
+import { consentData, consentField } from "@/lib/consent";
 import { hashPassword } from "@/lib/password";
 import { getCurrentUser, revokeSessions } from "@/lib/session";
 import { consumeToken } from "@/lib/tokens";
@@ -53,6 +54,7 @@ const registerSchema = z.object({
   email: z.string().trim().toLowerCase().email("Email inválido."),
   phone: z.string().trim().min(6, "Ingresá un teléfono de contacto."),
   password: z.string().min(8, "La contraseña debe tener al menos 8 caracteres."),
+  consent: consentField,
 });
 
 export async function register(_: FormState, formData: FormData): Promise<FormState> {
@@ -77,7 +79,7 @@ export async function register(_: FormState, formData: FormData): Promise<FormSt
     };
   }
   const user = await prisma.user.create({
-    data: { name, email, phone, passwordHash: await hashPassword(password), role: "PATIENT" },
+    data: { name, email, phone, passwordHash: await hashPassword(password), role: "PATIENT", ...consentData() },
   });
   // Puede entrar enseguida, pero para reservar tiene que confirmar el email.
   after(() => sendVerificationEmail(user));

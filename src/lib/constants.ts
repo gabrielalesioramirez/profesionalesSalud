@@ -73,6 +73,7 @@ export const AUDIT_ACTION_LABEL = {
   ACCESS_REVOKED: "Quitó el acceso al panel",
   ACCESS_PASSWORD: "Cambió la contraseña de acceso",
   WAITLIST_STATUS: "Cambió el estado",
+  ACCOUNT_DELETED: "Eliminó su cuenta",
   DELETED: "Eliminó",
 } as const;
 export type AuditAction = keyof typeof AUDIT_ACTION_LABEL;

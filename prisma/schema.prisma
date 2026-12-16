@@ -97,6 +97,11 @@ model User {
   insurance       Insurance? @relation(fields: [insuranceId], references: [id], onDelete: SetNull)
   insuranceNumber String?
   notes           String?
+  /// Cuándo aceptó la política de privacidad y qué versión (clinicConfig.legal.version)
+  consentAt       DateTime?
+  consentVersion  String?
+  /// Cuenta eliminada por su titular: los datos personales ya se anonimizaron
+  deletedAt       DateTime?
   createdAt       DateTime   @default(now())
   updatedAt       DateTime   @updatedAt
 
@@ -269,6 +274,9 @@ model WaitlistEntry {
   status           WaitlistStatus @default(OPEN)
   /// Hash SHA-256 del enlace de confirmación; null = email confirmado
   confirmTokenHash String?        @unique
+  /// Cuándo aceptó la política de privacidad y qué versión
+  consentAt        DateTime?
+  consentVersion   String?
   notifiedAt       DateTime?
   closedAt         DateTime?
   createdAt        DateTime       @default(now())

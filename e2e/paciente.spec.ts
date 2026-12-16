@@ -7,7 +7,7 @@ test.beforeAll(async () => {
 });
 test.afterAll(() => mailbox.close());
 
-test("registro → verificación → reserva → cancelación", async ({ page }) => {
+test("registro → verificación → reserva → cancelación → eliminar la cuenta", async ({ page }) => {
   const email = `e2e-${Date.now()}@ejemplo.test`;
 
   await page.goto("/registro");
@@ -15,6 +15,7 @@ test("registro → verificación → reserva → cancelación", async ({ page })
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Teléfono / WhatsApp").fill("351 612-3344");
   await page.getByLabel("Contraseña").fill("clave-de-prueba");
+  await page.getByRole("checkbox", { name: /política de privacidad/ }).check();
   await page.getByRole("button", { name: "Crear cuenta" }).click();
 
   // Entra enseguida, pero con el aviso de que falta confirmar.
@@ -45,4 +46,15 @@ test("registro → verificación → reserva → cancelación", async ({ page })
   await expect(page.getByText("Cancelado", { exact: true })).toBeVisible();
   // Verificación, reserva y cancelación.
   await expect.poll(() => mailbox.count(email)).toBe(3);
+
+  await page.goto("/mi-cuenta");
+  const downloading = page.waitForEvent("download");
+  await page.getByRole("link", { name: "Descargar mis datos" }).click();
+  expect((await downloading).suggestedFilename()).toMatch(/^mis-datos-.*\.json$/);
+
+  await page.getByLabel("Para confirmar, ingresá tu contraseña").fill("clave-de-prueba");
+  await page.getByRole("button", { name: "Eliminar mi cuenta" }).click();
+  await expect(page.getByText("Eliminamos tu cuenta y tus datos personales.")).toBeVisible();
+  await page.goto("/mis-turnos");
+  await expect(page).toHaveURL(/\/ingresar/);
 });

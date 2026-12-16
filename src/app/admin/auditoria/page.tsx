@@ -36,6 +36,8 @@ function describe(log: AuditLog) {
         : d.newPassword
           ? "Cuenta existente, con contraseña nueva"
           : "Cuenta existente";
+    case "ACCOUNT_DELETED":
+      return d.cancelled ? `Turnos próximos cancelados: ${d.cancelled}` : "";
     case "DELETED":
       if (log.entity === "AvailabilityRule") return `${WEEKDAYS[Number(d.weekday)]}, ${d.startTime} a ${d.endTime}`;
       if (log.entity === "TimeOff") return `${date(d.start)} → ${date(d.end)}`;

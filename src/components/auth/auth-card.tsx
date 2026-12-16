@@ -48,6 +48,12 @@ export function AuthCard({
                 Continuar con Google
               </button>
             </form>
+            <p className="mt-2 text-center text-xs text-muted">
+              Google nos comparte tu nombre, email y foto.{" "}
+              <a href="/privacidad" target="_blank" className="text-primary hover:underline">
+                Cómo los usamos
+              </a>
+            </p>
             <div className="my-6 flex items-center gap-3 text-xs text-muted">
               <span className="h-px flex-1 bg-line" /> o con tu email <span className="h-px flex-1 bg-line" />
             </div>

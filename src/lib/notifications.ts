@@ -27,7 +27,7 @@ export type NotificationEvent =
   | { type: "APPOINTMENT_STATUS_CHANGED"; appointmentId: string; status: AppointmentStatus };
 
 const include = {
-  patient: { select: { name: true, email: true, phone: true } },
+  patient: { select: { name: true, email: true, phone: true, deletedAt: true } },
   service: { select: { name: true } },
   professional: { select: { name: true } },
 } satisfies Prisma.AppointmentInclude;
@@ -133,7 +133,7 @@ async function messageFor(event: NotificationEvent, a: Appointment): Promise<Mes
 export async function notify(event: NotificationEvent) {
   try {
     const a = await prisma.appointment.findUnique({ where: { id: event.appointmentId }, include });
-    const msg = a && (await messageFor(event, a));
+    const msg = a && !a.patient.deletedAt && (await messageFor(event, a));
     if (!msg) return;
     await sendEmail({
       to: a.patient.email,
@@ -200,6 +200,7 @@ export async function sendDueReminders(now = new Date()) {
     where: {
       status: "CONFIRMED",
       reminderSentAt: null,
+      patient: { deletedAt: null },
       start: { gt: now, lte: new Date(now.getTime() + REMINDER_MS) },
     },
     include,

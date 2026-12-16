@@ -465,9 +465,11 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
                         {" · "}
                       </>
                     )}
-                    <a href={`mailto:${a.patient.email}`} className="hover:text-ink">
-                      {a.patient.email}
-                    </a>
+                    {!a.patient.deletedAt && (
+                      <a href={`mailto:${a.patient.email}`} className="hover:text-ink">
+                        {a.patient.email}
+                      </a>
+                    )}
                     {a.coverage ? ` · ${a.coverage}` : a.patient.insurance ? ` · ${a.patient.insurance.name}` : ""}
                   </p>
                   {a.notes && <p className="text-sm italic text-muted">“{a.notes}”</p>}

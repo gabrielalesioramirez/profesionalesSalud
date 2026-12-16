@@ -9,6 +9,7 @@ export const LIMITS = {
   forgotPassword: { max: 5, windowSec: 3600 },
   resendVerification: { max: 5, windowSec: 3600 },
   waitlist: { max: 5, windowSec: 3600 },
+  deleteAccount: { max: 5, windowSec: 15 * 60 },
   booking: { max: 20, windowSec: 3600 },
 } satisfies Record<string, LimitOptions>;
 

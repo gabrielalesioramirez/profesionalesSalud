@@ -10,6 +10,7 @@ import { prisma } from "@/lib/db";
 import { textField } from "@/lib/form";
 import { getCurrentUser, isAdmin } from "@/lib/session";
 import { BookingError, canPatientChange, createAppointment } from "@/lib/booking";
+import { consentData, consentField, hasConsent } from "@/lib/consent";
 import { logError } from "@/lib/log";
 import { notify } from "@/lib/notifications";
 import {
@@ -46,6 +47,9 @@ export async function bookAppointment(_: FormState, formData: FormData): Promise
   }
   if (!user.emailVerified) {
     return { ok: false, message: "Confirmá tu email para poder reservar. Te mandamos un enlace al registrarte." };
+  }
+  if (!hasConsent(user)) {
+    return { ok: false, message: "Para reservar tenés que aceptar la política de privacidad. Recargá la página." };
   }
   const rl = await limit(`booking:${clientIp(await headers())}:${user.id}`, LIMITS.booking);
   if (!rl.ok) return { ok: false, message: tooManyMessage(rl.retryAfterSec) };
@@ -158,6 +162,7 @@ const waitlistSchema = z.object({
   email: z.string().trim().toLowerCase().email("Email inválido."),
   phone: z.string().trim().optional(),
   notes: z.string().trim().max(400).optional(),
+  consent: consentField,
 });
 
 export async function joinWaitlist(_: FormState, formData: FormData): Promise<FormState> {
@@ -166,7 +171,7 @@ export async function joinWaitlist(_: FormState, formData: FormData): Promise<Fo
     return { ok: false, message: parsed.error.issues[0]?.message ?? "Revisá los datos." };
   }
   const user = await getCurrentUser();
-  const d = parsed.data;
+  const { consent, ...d } = parsed.data;
   const ip = clientIp(await headers());
   const rl = await limit(`waitlist:${ip}`, LIMITS.waitlist);
   if (!rl.ok) return { ok: false, message: tooManyMessage(rl.retryAfterSec) };
@@ -188,6 +193,7 @@ export async function joinWaitlist(_: FormState, formData: FormData): Promise<Fo
       userId: user?.id ?? null,
       status: confirmed ? "OPEN" : "PENDING_CONFIRMATION",
       confirmTokenHash: token?.hash ?? null,
+      ...consentData(),
     },
     include: { service: true },
   });

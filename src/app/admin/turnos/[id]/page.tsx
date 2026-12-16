@@ -95,9 +95,13 @@ export default async function AppointmentDetailPage({
           <Card className="space-y-3 p-6">
             <h2 className="text-xl">Contacto</h2>
             <p className="text-[15px]">
-              <a href={`mailto:${a.patient.email}`} className="text-primary hover:underline">
-                {a.patient.email}
-              </a>
+              {a.patient.deletedAt ? (
+                "El paciente eliminó su cuenta: ya no hay datos de contacto."
+              ) : (
+                <a href={`mailto:${a.patient.email}`} className="text-primary hover:underline">
+                  {a.patient.email}
+                </a>
+              )}
             </p>
             {a.patient.phone && (
               <p className="flex flex-wrap gap-3 text-[15px]">

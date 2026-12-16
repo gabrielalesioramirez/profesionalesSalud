@@ -25,6 +25,8 @@ import { Card } from "@/components/ui/card";
 import { ConfirmForm } from "@/components/booking/confirm-form";
 import { WaitlistForm } from "@/components/booking/waitlist-form";
 import { ServiceInfo } from "@/components/booking/service-info";
+import { ConsentCard } from "@/components/site/consent-card";
+import { hasConsent } from "@/lib/consent";
 import { ResendVerificationButton } from "@/components/auth/password-forms";
 import { captchaSiteKey } from "@/lib/captcha";
 
@@ -606,6 +608,8 @@ async function ConfirmStep({
             </p>
             <ResendVerificationButton />
           </Card>
+        ) : user && !hasConsent(user) ? (
+          <ConsentCard />
         ) : user ? (
           <>
             <h2 className="mb-1 text-2xl">Tus datos</h2>

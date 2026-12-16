@@ -22,4 +22,16 @@ describe("reserva con email sin verificar", () => {
     expect(res?.ok).toBe(false);
     expect(res?.message).toMatch(/Confirmá tu email/);
   });
+
+  it("sin aceptar la versión vigente de la política tampoco", async () => {
+    for (const consentVersion of [null, "version-vieja"]) {
+      current.user = { id: "u1", role: "PATIENT", emailVerified: new Date(), email: "ana@test.test", consentVersion };
+      const res = await bookAppointment(
+        null,
+        form({ serviceId: "s", professionalId: "p", date: "2026-12-20", time: "10:00" }),
+      );
+      expect(res?.ok).toBe(false);
+      expect(res?.message).toMatch(/política de privacidad/);
+    }
+  });
 });

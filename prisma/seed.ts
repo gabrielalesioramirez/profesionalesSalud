@@ -4,6 +4,7 @@
  * (o `npm run db:reset` para borrar todo y volver a sembrar).
  */
 import { PrismaClient, type AppointmentModality, type AppointmentStatus } from "@prisma/client";
+import { consentData } from "../src/lib/consent";
 import { hashPassword } from "../src/lib/password";
 import { addDays, addMinutes, todayKey, weekdayOf, zonedDate } from "../src/lib/time";
 
@@ -278,6 +279,7 @@ async function main() {
           emailVerified: verified,
           insuranceId: insurances[p.insurance].id,
           insuranceNumber: p.number,
+          ...consentData(),
         },
       }),
     );
