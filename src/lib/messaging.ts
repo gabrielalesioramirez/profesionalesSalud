@@ -32,6 +32,9 @@ function getTransporter() {
       port: env.SMTP_PORT,
       secure: env.SMTP_PORT === 465,
       auth: env.SMTP_USER ? { user: env.SMTP_USER, pass: env.SMTP_PASS } : undefined,
+      // Los avisos solo llevan contenido propio: nunca archivos del servidor ni URLs externas.
+      disableFileAccess: true,
+      disableUrlAccess: true,
     });
   }
   return transporter;
