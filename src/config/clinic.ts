@@ -57,6 +57,16 @@ export const clinicConfig = {
       "Podés cancelar o reprogramar tu turno sin cargo hasta 24 horas antes. Pasado ese plazo, comunicate por WhatsApp: el turno puede cobrarse como sesión realizada.",
   },
 
+  notifications: {
+    /**
+     * Email al marcar "Asistió" o "Ausente" en un turno.
+     * - "none": no se manda nada.
+     * - "thanks": un agradecimiento la primera vez que se marca "Asistió". Las ausencias
+     *   y las correcciones (por ejemplo, de "Ausente" a "Asistió") nunca se avisan.
+     */
+    attendance: "none" as "none" | "thanks",
+  },
+
   /**
    * Textos legales de /privacidad y /terminos.
    *

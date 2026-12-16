@@ -1,5 +1,6 @@
 import type { AppointmentStatus } from "@/generated/prisma/client";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { clinicConfig } from "@/config/clinic";
 import { prisma } from "@/lib/db";
 import { form, resetDb } from "./helpers";
 
@@ -114,7 +115,7 @@ describe("emails de turnos", () => {
 
   it("reabrir un turno que ya pasó no le escribe al paciente", async () => {
     const a = await appointment({ inHours: -48 });
-    await notify({ type: "APPOINTMENT_STATUS_CHANGED", appointmentId: a.id, status: "CONFIRMED" });
+    await notify({ type: "APPOINTMENT_STATUS_CHANGED", appointmentId: a.id, from: "CANCELLED", status: "CONFIRMED" });
     expect(mails()).toHaveLength(0);
   });
 
@@ -126,6 +127,70 @@ describe("emails de turnos", () => {
     expect(mails()).toHaveLength(1);
     await setAppointmentStatus(null, form({ id: a.id, status: "CONFIRMED" }));
     expect(pending).toHaveLength(1);
+  });
+});
+
+describe("qué cambios de estado mandan email", () => {
+  const attendance = (value: "none" | "thanks") =>
+    vi.spyOn(clinicConfig.notifications, "attendance", "get").mockReturnValue(value);
+  afterEach(() => void vi.restoreAllMocks());
+
+  /** Marca los estados uno tras otro desde el panel y devuelve los asuntos de los emails que salieron. */
+  async function mark(inHours: number, from: AppointmentStatus, ...statuses: AppointmentStatus[]) {
+    const a = await appointment({ inHours, status: from });
+    for (const status of statuses) {
+      expect(await setAppointmentStatus(null, form({ id: a.id, status }))).toEqual({ ok: true });
+      for (const fn of pending.splice(0)) await fn();
+    }
+    return mails().map((m) => m.subject.split(" · ")[0]);
+  }
+
+  it("por defecto la asistencia no se avisa", () => {
+    expect(clinicConfig.notifications.attendance).toBe("none");
+  });
+
+  it.each<[string, number, AppointmentStatus, AppointmentStatus, string[]]>([
+    ["confirmar un pedido", 48, "PENDING", "CONFIRMED", ["Tu turno está confirmado"]],
+    ["cancelar un turno próximo", 48, "CONFIRMED", "CANCELLED", ["Cancelamos tu turno"]],
+    ["reabrir uno que ya pasó", -48, "COMPLETED", "CONFIRMED", []],
+    ["cancelar uno que ya pasó", -48, "CONFIRMED", "CANCELLED", []],
+    ["asistió", -2, "CONFIRMED", "COMPLETED", []],
+    ["ausente", -2, "CONFIRMED", "NO_SHOW", []],
+    ["corregir ausente por asistió", -2, "NO_SHOW", "COMPLETED", []],
+  ])("%s", async (_, inHours, from, to, subjects) => {
+    expect(await mark(inHours, from, to)).toEqual(subjects);
+  });
+
+  it("con thanks agradece la asistencia, sin hablar de registros", async () => {
+    attendance("thanks");
+    expect(await mark(-2, "CONFIRMED", "COMPLETED")).toEqual(["Gracias por tu visita"]);
+    expect(mails()[0].text).not.toMatch(/registramos/i);
+  });
+
+  it("con thanks la ausencia tampoco se avisa", async () => {
+    attendance("thanks");
+    expect(await mark(-2, "CONFIRMED", "NO_SHOW")).toEqual([]);
+  });
+
+  it.each<[string, AppointmentStatus, AppointmentStatus[]]>([
+    ["directa", "NO_SHOW", ["COMPLETED"]],
+    ["pasando por Reabrir, como en el panel", "CONFIRMED", ["NO_SHOW", "CONFIRMED", "COMPLETED"]],
+  ])("con thanks, corregir ausente por asistió no notifica: %s", async (_, from, statuses) => {
+    attendance("thanks");
+    expect(await mark(-2, from, ...statuses)).toEqual([]);
+  });
+
+  it("con thanks, reabrir y volver a marcar asistió no agradece dos veces", async () => {
+    attendance("thanks");
+    expect(await mark(-2, "CONFIRMED", "COMPLETED", "CONFIRMED", "COMPLETED")).toEqual(["Gracias por tu visita"]);
+  });
+
+  it("deshacer una asistencia marcada por error en un turno próximo no lo confirma de nuevo", async () => {
+    const a = await appointment({ inHours: 48 });
+    await notify({ type: "APPOINTMENT_STATUS_CHANGED", appointmentId: a.id, from: "COMPLETED", status: "CONFIRMED" });
+    expect(mails()).toHaveLength(0);
+    await notify({ type: "APPOINTMENT_STATUS_CHANGED", appointmentId: a.id, from: "CANCELLED", status: "CONFIRMED" });
+    expect(mails()).toHaveLength(1);
   });
 });
 

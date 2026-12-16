@@ -24,7 +24,7 @@ export type NotificationEvent =
   | { type: "APPOINTMENT_BOOKED"; appointmentId: string }
   | { type: "APPOINTMENT_CANCELLED"; appointmentId: string; by: "PATIENT" | "STAFF" }
   | { type: "APPOINTMENT_RESCHEDULED"; appointmentId: string; previousId: string }
-  | { type: "APPOINTMENT_STATUS_CHANGED"; appointmentId: string; status: AppointmentStatus };
+  | { type: "APPOINTMENT_STATUS_CHANGED"; appointmentId: string; from: AppointmentStatus; status: AppointmentStatus };
 
 const include = {
   patient: { select: { name: true, email: true, phone: true, deletedAt: true } },
@@ -44,6 +44,23 @@ const toBooking = { cta: "Reservar otro turno", path: "/reservar" };
 
 function details(a: Appointment) {
   return [formatDateTime(a.start), `${a.service.name} con ${a.professional.name}`, appointmentEvent(a).location];
+}
+
+const ATTENDANCE: AppointmentStatus[] = ["COMPLETED", "NO_SHOW"];
+
+/**
+ * ¿Ya se había marcado la asistencia antes? En el panel, corregir un "Ausente" pasa por
+ * "Reabrir": el estado anterior no alcanza para saberlo, y se mira la auditoría.
+ */
+async function hadAttendance(appointmentId: string) {
+  const corrections = await prisma.auditLog.count({
+    where: {
+      action: "APPOINTMENT_STATUS",
+      entityId: appointmentId,
+      OR: ATTENDANCE.map((status) => ({ data: { path: ["from"], equals: status } })),
+    },
+  });
+  return corrections > 0;
 }
 
 /** Texto del aviso, o null si ese cambio no amerita escribirle al paciente. */
@@ -100,6 +117,7 @@ async function messageFor(event: NotificationEvent, a: Appointment): Promise<Mes
           };
 
     case "APPOINTMENT_STATUS_CHANGED":
+      if (ATTENDANCE.includes(event.from)) return null; // es una corrección del registro
       switch (event.status) {
         case "CONFIRMED":
           if (!upcoming) return null; // se corrigió el registro de un turno que ya pasó
@@ -110,21 +128,15 @@ async function messageFor(event: NotificationEvent, a: Appointment): Promise<Mes
             ...toAppointments,
           };
         case "COMPLETED":
+          if (clinicConfig.notifications.attendance !== "thanks" || (await hadAttendance(a.id))) return null;
           return {
             subject: "Gracias por tu visita",
-            body: "Registramos tu asistencia a este turno. ¡Gracias por venir!",
-            note: `Si algo no coincide, comunicate con el consultorio: ${phone}.`,
-            ...toBooking,
-          };
-        case "NO_SHOW":
-          return {
-            subject: "Registramos tu ausencia",
-            body: "Registramos que no asististe a este turno.",
-            note: `Si es un error, comunicate con el consultorio: ${phone}.`,
+            body: "¡Gracias por venir! Cuando quieras, podés reservar tu próximo turno desde el sitio.",
+            note: `Si necesitás algo, comunicate con el consultorio: ${phone}.`,
             ...toBooking,
           };
         default:
-          return null; // CANCELLED llega como APPOINTMENT_CANCELLED
+          return null; // NO_SHOW nunca se avisa, y CANCELLED llega como APPOINTMENT_CANCELLED
       }
   }
 }

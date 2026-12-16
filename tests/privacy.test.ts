@@ -195,8 +195,8 @@ describe("eliminar mi cuenta", () => {
     expect(await prisma.appointment.count({ where: { notes: "Nota-de-beto", status: "CONFIRMED" } })).toBe(1);
     expect(await prisma.waitlistEntry.count()).toBe(1);
 
-    // Y no se le escribe más, aunque el panel cambie un turno viejo.
-    await notify({ type: "APPOINTMENT_STATUS_CHANGED", appointmentId: pastId, status: "NO_SHOW" });
+    // Y no se le escribe más, aunque algo dispare un aviso de un turno suyo.
+    await notify({ type: "APPOINTMENT_BOOKED", appointmentId: pastId });
     await prisma.appointment.update({
       where: { id: futureId },
       data: { status: "CONFIRMED", createdAt: new Date(Date.now() - 5 * DAY) },

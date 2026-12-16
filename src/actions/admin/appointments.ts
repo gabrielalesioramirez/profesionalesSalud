@@ -60,7 +60,7 @@ export async function setAppointmentStatus(_: FormState, formData: FormData): Pr
     after(() => notify({ type: "APPOINTMENT_CANCELLED", appointmentId: id, by: "STAFF" }));
     after(() => offerReleasedSlot(appt).catch((e) => logError("lista de espera", e)));
   } else {
-    after(() => notify({ type: "APPOINTMENT_STATUS_CHANGED", appointmentId: id, status }));
+    after(() => notify({ type: "APPOINTMENT_STATUS_CHANGED", appointmentId: id, from: appt.status, status }));
   }
   revalidatePath("/admin", "layout");
   return { ok: true };

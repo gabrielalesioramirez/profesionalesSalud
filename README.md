@@ -194,7 +194,13 @@ El paciente recibe un email, con los colores de `clinicConfig`, en estos casos:
 | Reserva un turno (o queda pendiente, si `autoConfirm` es `false`) | Sí |
 | Se reprograma, desde *Mis turnos* o desde el panel | Sí |
 | Se cancela: el texto cambia si lo canceló el paciente o el consultorio | No |
-| El consultorio lo marca *Confirmado*, *Asistió* o *Ausente* | No |
+| El consultorio lo marca *Confirmado* | No |
+| El consultorio lo marca *Asistió*, solo si `notifications.attendance` es `"thanks"` | No |
+
+**Asistencia**: por defecto, marcar *Asistió* o *Ausente* no le manda nada al paciente. Se cambia en `src/config/clinic.ts` con `notifications.attendance`:
+
+- `"none"` (por defecto): ningún email.
+- `"thanks"`: un agradecimiento la primera vez que se marca *Asistió*. Las ausencias y las correcciones (por ejemplo, de *Ausente* a *Asistió*) nunca se avisan.
 
 Los turnos que ya pasaron no generan avisos de cancelación ni de confirmación. Los emails salen después de responder (`after`), y si uno falla se registra en la consola sin afectar el turno. Los textos están en `src/lib/notifications.ts`.
 
@@ -273,6 +279,7 @@ Editá `prisma/schema.prisma` y ejecutá `npm run db:migrate -- --name descripci
 | `npm run db:reset` | **Borra toda la base**, la recrea y carga los datos de ejemplo. Solo para desarrollo |
 | `npm run db:seed` | Reemplaza los datos por los de ejemplo. Solo para desarrollo |
 | `npm run db:studio` | Abre Prisma Studio para ver y editar la base |
+| `npm run uploads:huerfanos` | Lista las fotos que ninguna fila usa; con `-- --borrar` las elimina (ver *Fotos*) |
 
 ### Chequeos
 
@@ -448,6 +455,7 @@ Según el hosting:
 - [ ] **Backups automáticos de Postgres**, como mínimo diarios, cifrados y guardados fuera del servidor de la base. Los proveedores administrados suelen incluirlos según el plan; en un VPS, `pg_dump -Fc` con cron.
 - [ ] Se probó restaurar una copia en otra base. Un backup que nunca se restauró no está comprobado.
 - [ ] El plazo de retención de las copias coincide con el que dice la política de privacidad. Si restaurás una copia, volvé a eliminar las cuentas que se dieron de baja después de hacerla.
+- [ ] La conexión funciona con el certificado del proveedor (ver *Conexión a Postgres*).
 - [ ] La base no acepta conexiones públicas o exige TLS, y usa una contraseña propia (no la de `docker-compose.yml`).
 - [ ] **No se ejecutaron `db:seed` ni `db:reset`**: borran los datos y crean cuentas con contraseñas públicas.
 
@@ -462,6 +470,7 @@ Según el hosting:
 - [ ] Obligatorias: `DATABASE_URL`, `AUTH_SECRET` (nuevo, distinto del de desarrollo) y `APP_URL`.
 - [ ] Email: `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` y `EMAIL_FROM`. Sin esto nadie que se registre con contraseña puede confirmar su email ni reservar. Configurá SPF y DKIM en el dominio para no caer en spam.
 - [ ] Recordatorios y limpieza: `CRON_SECRET` y los dos crons activos.
+- [ ] Opcionales: `RATE_LIMIT_SECRET` y `AUDIT_RETENTION_DAYS` (ver *Retención de datos*).
 - [ ] Recomendadas: `TURNSTILE_SITE_KEY` y `TURNSTILE_SECRET_KEY`, `SENTRY_DSN`.
 - [ ] Según el caso: `S3_*` (obligatorias si el hosting no tiene disco persistente), `AUTH_GOOGLE_*` y `WHATSAPP_*` con las dos plantillas aprobadas por Meta.
 
@@ -474,5 +483,7 @@ Según el hosting:
 
 ### Si venís de una versión anterior
 
+- **Prisma 7**: hace falta Node 22.12 o superior. Corré `npm ci`, que genera el cliente, y revisá `DATABASE_URL` (ver *Conexión a Postgres*).
+- **S3/R2**: la clave ahora también necesita permiso para borrar y listar.
 - **Bases en SQLite**: los datos no se pasan solos. La migración inicial arranca con una base vacía.
 - **Cuentas existentes**: `emailVerified` y el consentimiento arrancan vacíos, así que sus titulares tienen que confirmar el email (*Mis turnos* → *Reenviar email*) y aceptar la política antes de reservar.
