@@ -305,6 +305,21 @@ model ClinicSettings {
   updatedAt             DateTime @updatedAt
 }
 
+/// Registro de auditoría: quién hizo qué. Solo se agregan filas. Sin claves foráneas, para
+/// que sobreviva a lo que se borra. En `data` no van datos de pacientes.
+model AuditLog {
+  id        String   @id @default(cuid())
+  actorId   String
+  /// Ver AUDIT_ACTION_LABEL en src/lib/constants.ts
+  action    String
+  entity    String
+  entityId  String
+  data      Json     @default("{}")
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}
+
 /// Contadores del rate limit (ventana fija por clave).
 model RateLimit {
   key     String   @id

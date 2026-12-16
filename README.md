@@ -28,20 +28,22 @@ src/
     notifications.ts      ← emails de turnos y recordatorios 24 h antes
     messaging.ts          ← canales de envío: SMTP y WhatsApp Cloud API
     email-template.ts     ← diseño común de los emails (colores de clinicConfig)
-    uploads.ts            ← subida de imágenes (/public/uploads)
+    uploads.ts            ← subida de imágenes (S3/R2 o /public/uploads)
+    log.ts                ← logError: consola y, si está configurado, Sentry
+    audit.ts              ← registro de auditoría
     password.ts           ← hasheo de contraseñas (bcrypt, costo 12)
     tokens.ts             ← tokens de un solo uso (verificar email, restablecer contraseña)
     account-emails.ts     ← emails de verificación y de recuperación
     session.ts            ← usuario actual y versión de sesión
     rate-limit.ts         ← límites de intentos (contadores en la base)
     captcha.ts            ← validación de Cloudflare Turnstile
-  instrumentation.ts      ← valida el entorno al arrancar el servidor
+  instrumentation.ts      ← valida el entorno al arrancar el servidor e inicia Sentry
   actions/                ← Server Actions (reserva, perfil, auth, ABM del panel)
   app/
     (site)/               ← sitio público: /, /reservar, /ingresar, /registro, /mis-turnos, /mi-cuenta,
                             /verificar, /olvide-mi-contrasena, /restablecer
-    admin/                ← panel: agenda, turnos, servicios, profesionales, horarios, coberturas, galería, lista de espera
-    api/                  ← Auth.js, descarga de .ics y cron de recordatorios
+    admin/                ← panel: agenda, turnos, servicios, profesionales, horarios, coberturas, galería, lista de espera, auditoría
+    api/                  ← Auth.js, descarga de .ics, cron de recordatorios y health check
   components/             ← ui/, site/, booking/, admin/, auth/
 prisma/
   schema.prisma           ← esquema de datos
@@ -84,6 +86,7 @@ vercel.json               ← cron de recordatorios en Vercel
 - **GalleryImage**: fotos del espacio y del equipo.
 - **WaitlistEntry**: pedidos de aviso cuando se libera un lugar (`PENDING_CONFIRMATION | OPEN | NOTIFIED | CLOSED`).
 - **RateLimit**: contadores del rate limit (clave, cantidad, fin de la ventana).
+- **AuditLog**: registro de auditoría (`actorId`, `action`, `entity`, `entityId`, `data`, `createdAt`). Sin claves foráneas, para que sobreviva a lo que se borra.
 - **ClinicSettings**: configuración editable desde el panel; `maxConcurrentPatients` es la cantidad de pacientes que puede haber en el local al mismo tiempo (0 = sin límite).
 
 Los roles, estados, modalidades y categorías son `enum` de Prisma: la base rechaza cualquier otro valor. Las etiquetas en español están en `src/lib/constants.ts`.
@@ -94,6 +97,17 @@ Los roles, estados, modalidades y categorías son `enum` de Prisma: la base rech
 - **Profesionales**: *Eliminar* borra del todo a quien nunca tuvo turnos. Si tiene historial, es un borrado lógico: sale del sitio y del panel, pierde el acceso y sus horarios, y sus turnos pasados se conservan con su nombre. Con turnos próximos no se puede eliminar.
 - **Servicios**: con turnos no se eliminan, se desactivan.
 - **Pacientes**: el panel no tiene opción para borrarlos.
+
+### Auditoría
+
+`/admin/auditoria` muestra, en solo lectura, quién y cuándo:
+
+- cambió el estado de un turno (también si lo canceló el paciente) o de un pedido de lista de espera;
+- reprogramó un turno;
+- dio o quitó acceso al panel, o cambió la contraseña de un acceso desde ahí;
+- eliminó un profesional, servicio, cobertura, imagen, franja horaria, bloqueo o pedido de lista de espera.
+
+Cada registro se guarda en la misma transacción que el cambio, y en `data` no van nombres, contacto ni notas de pacientes. La tabla no se depura sola.
 
 ## Reglas de disponibilidad y cupos
 
@@ -228,6 +242,33 @@ Se validan al arrancar (`src/lib/env.ts`): si falta una obligatoria o tiene un f
 | `AUTH_TRUST_HOST` | `true` detrás de un proxy o en local |
 | `AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET` | Credenciales de Google OAuth. Si están vacías, el botón de Google no aparece |
 | `TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY` | Captcha de Cloudflare Turnstile (opcional). Se crean gratis en el panel de Cloudflare → Turnstile |
+| `S3_*` | Fotos en S3 o R2 (opcional, ver *Fotos*) |
+| `SENTRY_DSN` | Errores en Sentry (opcional, ver *Monitoreo*) |
+
+### Fotos (disco, S3 o Cloudflare R2)
+
+Sin las variables `S3_*`, las fotos se guardan en `public/uploads`: el hosting necesita un disco persistente. Con ellas van al bucket, y hacen falta las cuatro primeras (si falta alguna, el servidor no arranca).
+
+| Variable | Descripción |
+|---|---|
+| `S3_BUCKET` | Nombre del bucket |
+| `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` | Clave con permiso para escribir solo en ese bucket |
+| `S3_PUBLIC_URL` | Dominio público desde donde se ven las fotos. **Tiene que estar también al compilar** |
+| `S3_ENDPOINT` | R2: `https://<cuenta>.r2.cloudflarestorage.com`. AWS S3: vacía |
+| `S3_REGION` | R2: `auto` (valor por defecto). AWS S3: la región del bucket |
+
+El bucket tiene que permitir la lectura pública de `uploads/`. Las fotos que ya estaban en `public/uploads` no se migran solas. Al eliminar una imagen del panel, el archivo queda guardado.
+
+El formato se verifica por el contenido del archivo (JPG, PNG, WebP o AVIF), no por lo que declara el navegador.
+
+### Monitoreo
+
+- **`GET /api/health`**: 200 si el sitio responde y llega a la base; 503 si no. Sirve para el health check del hosting o un monitor de uptime.
+- **Sentry**: con `SENTRY_DSN` se envían los errores del servidor (los no manejados y los de `logError`). Por ser datos de salud, no se mandan el pedido HTTP, el usuario, las variables ni los datos de las consultas, y se ocultan emails y teléfonos de los mensajes. Los errores del navegador no se registran.
+
+### Headers de seguridad
+
+Están en `next.config.ts`. La CSP permite Turnstile, el mapa de `clinicConfig` y el ingreso con Google. Si agregás un script, un iframe o una API externa (por ejemplo, analytics), sumá su dominio ahí o el navegador lo va a bloquear. HSTS se envía solo en producción: una vez publicado, el dominio queda obligado a usar HTTPS durante un año.
 
 ### Avisos automáticos (email y WhatsApp)
 
@@ -290,5 +331,5 @@ Quien entra con Google queda como paciente; si el email ya existía, se vincula 
 - **No ejecutes `db:seed` ni `db:reset` en producción**: borran los datos.
 - **Bases anteriores en SQLite**: los datos no se pasan solos. La migración inicial arranca con una base vacía.
 - **Cuentas existentes**: `emailVerified` arranca vacío en las cuentas que ya existían, así que sus titulares tienen que confirmar el email antes de reservar (desde *Mis turnos* → *Reenviar email*). Configurá el SMTP y `APP_URL` antes de publicar: sin ellos, nadie que se registre puede confirmar su email.
-- Las fotos se guardan en `public/uploads`. En hostings sin disco persistente (Vercel), reemplazá `saveUpload` en `src/lib/uploads.ts` por S3, R2 o Vercel Blob.
+- Las fotos se guardan en `public/uploads`. En hostings sin disco persistente (Vercel), configurá S3 o R2 (ver *Fotos*).
 - Para los recordatorios, cargá `CRON_SECRET` y activá el cron (ver *Recordatorio 24 h antes*).

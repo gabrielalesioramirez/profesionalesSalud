@@ -74,3 +74,28 @@ export const WEEKDAYS = [
 export function groupFormatLabel(capacity: number) {
   return capacity > 1 ? `Grupal · hasta ${capacity} personas` : "Individual";
 }
+
+/** Acciones del registro de auditoría (`AuditLog.action`). */
+export const AUDIT_ACTION_LABEL = {
+  APPOINTMENT_STATUS: "Cambió el estado",
+  APPOINTMENT_RESCHEDULED: "Reprogramó",
+  ACCESS_GRANTED: "Dio acceso al panel",
+  ACCESS_REVOKED: "Quitó el acceso al panel",
+  ACCESS_PASSWORD: "Cambió la contraseña de acceso",
+  WAITLIST_STATUS: "Cambió el estado",
+  DELETED: "Eliminó",
+} as const;
+export type AuditAction = keyof typeof AUDIT_ACTION_LABEL;
+
+export const AUDIT_ENTITY_LABEL = {
+  Appointment: "Turno",
+  User: "Cuenta",
+  Professional: "Profesional",
+  Service: "Servicio",
+  Insurance: "Cobertura",
+  GalleryImage: "Imagen",
+  WaitlistEntry: "Pedido de lista de espera",
+  AvailabilityRule: "Franja horaria",
+  TimeOff: "Bloqueo de agenda",
+} as const;
+export type AuditEntity = keyof typeof AUDIT_ENTITY_LABEL;

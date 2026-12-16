@@ -2,6 +2,7 @@ import "server-only";
 import nodemailer, { type Transporter } from "nodemailer";
 import { clinicConfig } from "@/config/clinic";
 import { env } from "@/lib/env";
+import { logError } from "@/lib/log";
 
 /**
  * Canales de envío. Cada uno se activa solo si sus variables de entorno
@@ -60,7 +61,7 @@ export async function sendEmail(msg: Email): Promise<SendResult> {
     });
     return { status: "SENT" };
   } catch (e) {
-    console.error("[email] error", e);
+    await logError("email", e);
     return { status: "FAILED", error: `Email: ${(e as Error).message}` };
   }
 }
@@ -109,12 +110,12 @@ export async function sendWhatsAppTemplate(msg: {
     });
     if (!res.ok) {
       const body = await res.text();
-      console.error("[whatsapp] error", res.status, body);
+      await logError("whatsapp", new Error(`${res.status}: ${body.slice(0, 300)}`));
       return { status: "FAILED", error: `WhatsApp ${res.status}: ${body.slice(0, 300)}` };
     }
     return { status: "SENT" };
   } catch (e) {
-    console.error("[whatsapp] error", e);
+    await logError("whatsapp", e);
     return { status: "FAILED", error: `WhatsApp: ${(e as Error).message}` };
   }
 }

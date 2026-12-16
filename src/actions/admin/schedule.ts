@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { audit } from "@/lib/audit";
 import { prisma } from "@/lib/db";
 import { requireAdmin } from "@/lib/session";
 import { isDateKey, isTimeKey, timeToMinutes, zonedDate, addDays } from "@/lib/time";
@@ -52,9 +53,12 @@ export async function addAvailabilityRule(_: FormState, formData: FormData): Pro
 }
 
 export async function deleteAvailabilityRule(formData: FormData) {
-  await requireAdmin();
-  const rule = await prisma.availabilityRule.findUniqueOrThrow({ where: { id: String(formData.get("id")) } });
-  await prisma.availabilityRule.delete({ where: { id: rule.id } });
+  const me = await requireAdmin();
+  const rule = await prisma.$transaction(async (tx) => {
+    const { id, ...data } = await tx.availabilityRule.delete({ where: { id: String(formData.get("id")) } });
+    await audit(tx, { actorId: me.id, action: "DELETED", entity: "AvailabilityRule", entityId: id, data });
+    return data;
+  });
   revalidatePath(`/admin/profesionales/${rule.professionalId}/horarios`);
 }
 
@@ -99,8 +103,13 @@ export async function addTimeOff(_: FormState, formData: FormData): Promise<Form
 }
 
 export async function deleteTimeOff(formData: FormData) {
-  await requireAdmin();
-  const t = await prisma.timeOff.findUniqueOrThrow({ where: { id: String(formData.get("id")) } });
-  await prisma.timeOff.delete({ where: { id: t.id } });
+  const me = await requireAdmin();
+  const t = await prisma.$transaction(async (tx) => {
+    const off = await tx.timeOff.delete({ where: { id: String(formData.get("id")) } });
+    // El motivo no se copia: es texto libre y puede ser una licencia médica.
+    const data = { professionalId: off.professionalId, start: off.start.toISOString(), end: off.end.toISOString() };
+    await audit(tx, { actorId: me.id, action: "DELETED", entity: "TimeOff", entityId: off.id, data });
+    return off;
+  });
   revalidatePath(`/admin/profesionales/${t.professionalId}/horarios`);
 }

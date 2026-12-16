@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { audit } from "@/lib/audit";
 import { prisma } from "@/lib/db";
 import { requireAdmin } from "@/lib/session";
 import { saveUpload } from "@/lib/uploads";
@@ -33,8 +34,11 @@ export async function saveInsurance(_: FormState, formData: FormData): Promise<F
 }
 
 export async function deleteInsurance(formData: FormData) {
-  await requireAdmin();
-  await prisma.insurance.delete({ where: { id: String(formData.get("id")) } });
+  const me = await requireAdmin();
+  await prisma.$transaction(async (tx) => {
+    const { id, name } = await tx.insurance.delete({ where: { id: String(formData.get("id")) } });
+    await audit(tx, { actorId: me.id, action: "DELETED", entity: "Insurance", entityId: id, data: { name } });
+  });
   revalidatePath("/", "layout");
 }
 
@@ -73,23 +77,35 @@ export async function updateGalleryImage(formData: FormData) {
 }
 
 export async function deleteGalleryImage(formData: FormData) {
-  await requireAdmin();
-  await prisma.galleryImage.delete({ where: { id: String(formData.get("id")) } });
+  const me = await requireAdmin();
+  await prisma.$transaction(async (tx) => {
+    const { id, caption } = await tx.galleryImage.delete({ where: { id: String(formData.get("id")) } });
+    await audit(tx, { actorId: me.id, action: "DELETED", entity: "GalleryImage", entityId: id, data: { name: caption } });
+  });
   revalidatePath("/", "layout");
 }
 
 // ── Lista de espera ────────────────────────────────────────────────
 export async function setWaitlistStatus(formData: FormData) {
-  await requireAdmin();
+  const me = await requireAdmin();
   const status = z.enum(WAITLIST_STATUSES).parse(formData.get("status"));
   const id = String(formData.get("id"));
   const entry = await prisma.waitlistEntry.findUniqueOrThrow({ where: { id } });
   // Reabrir un pedido que nunca confirmó su email no lo habilita para recibir avisos.
   const next = status !== "CLOSED" && entry.confirmTokenHash ? "PENDING_CONFIRMATION" : status;
-  await prisma.waitlistEntry.update({
-    where: { id },
-    data: { status: next, closedAt: next === "CLOSED" ? new Date() : null },
-  });
+  await prisma.$transaction([
+    prisma.waitlistEntry.update({
+      where: { id },
+      data: { status: next, closedAt: next === "CLOSED" ? new Date() : null },
+    }),
+    audit(prisma, {
+      actorId: me.id,
+      action: "WAITLIST_STATUS",
+      entity: "WaitlistEntry",
+      entityId: id,
+      data: { from: entry.status, to: next },
+    }),
+  ]);
   revalidatePath("/admin/lista-espera");
 }
 
@@ -102,7 +118,10 @@ export async function offerToWaitlistEntry(_: FormState, formData: FormData): Pr
 }
 
 export async function deleteWaitlistEntry(formData: FormData) {
-  await requireAdmin();
-  await prisma.waitlistEntry.delete({ where: { id: String(formData.get("id")) } });
+  const me = await requireAdmin();
+  await prisma.$transaction(async (tx) => {
+    const { id, status } = await tx.waitlistEntry.delete({ where: { id: String(formData.get("id")) } });
+    await audit(tx, { actorId: me.id, action: "DELETED", entity: "WaitlistEntry", entityId: id, data: { status } });
+  });
   revalidatePath("/admin/lista-espera");
 }

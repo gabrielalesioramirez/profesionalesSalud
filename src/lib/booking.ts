@@ -2,6 +2,7 @@ import "server-only";
 import { setTimeout as sleep } from "node:timers/promises";
 import { Prisma, type AppointmentModality, type AppointmentStatus } from "@prisma/client";
 import { clinicConfig } from "@/config/clinic";
+import { audit } from "@/lib/audit";
 import { prisma } from "@/lib/db";
 import { getSlotsForDay } from "@/lib/availability";
 import { ACTIVE_STATUSES } from "@/lib/constants";
@@ -19,6 +20,8 @@ type CreateInput = {
   notes?: string | null;
   /** Si se reprograma: turno original que se cancela en la misma transacción. */
   replaceAppointmentId?: string;
+  /** Quién reprograma, para la auditoría. Por defecto, el paciente. */
+  actorId?: string;
 };
 
 const MAX_RETRIES = 3;
@@ -94,14 +97,16 @@ function createAppointmentOnce(input: CreateInput) {
       });
       if (overlapping) throw new BookingError("Ya tenés otro turno en ese horario.");
 
-      if (input.replaceAppointmentId) {
-        await tx.appointment.update({
-          where: { id: input.replaceAppointmentId },
-          data: { status: "CANCELLED", cancelledAt: new Date(), notes: "Reprogramado por el paciente" },
-        });
-      }
+      const actorId = input.actorId ?? input.patientId;
+      const by = actorId === input.patientId ? "el paciente" : "el consultorio";
+      const previous = input.replaceAppointmentId
+        ? await tx.appointment.update({
+            where: { id: input.replaceAppointmentId },
+            data: { status: "CANCELLED", cancelledAt: new Date(), notes: `Reprogramado por ${by}` },
+          })
+        : null;
 
-      return tx.appointment.create({
+      const created = await tx.appointment.create({
         data: {
           patientId: input.patientId,
           professionalId: input.professionalId,
@@ -114,6 +119,16 @@ function createAppointmentOnce(input: CreateInput) {
           status: clinicConfig.booking.autoConfirm ? "CONFIRMED" : "PENDING",
         },
       });
+      if (previous) {
+        await audit(tx, {
+          actorId,
+          action: "APPOINTMENT_RESCHEDULED",
+          entity: "Appointment",
+          entityId: created.id,
+          data: { previousId: previous.id, from: previous.start.toISOString(), to: created.start.toISOString() },
+        });
+      }
+      return created;
     },
     { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
   );

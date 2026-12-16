@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { audit } from "@/lib/audit";
 import { prisma } from "@/lib/db";
 import { requireAdmin } from "@/lib/session";
 import { MODALITIES } from "@/lib/constants";
@@ -55,11 +56,14 @@ export async function toggleService(formData: FormData) {
 }
 
 export async function deleteService(formData: FormData) {
-  await requireAdmin();
+  const me = await requireAdmin();
   const id = String(formData.get("id"));
   const count = await prisma.appointment.count({ where: { serviceId: id } });
   if (count > 0) redirect("/admin/servicios?error=con-turnos");
-  await prisma.service.delete({ where: { id } });
+  await prisma.$transaction(async (tx) => {
+    const { name } = await tx.service.delete({ where: { id } });
+    await audit(tx, { actorId: me.id, action: "DELETED", entity: "Service", entityId: id, data: { name } });
+  });
   revalidatePath("/", "layout");
   redirect("/admin/servicios?ok=eliminado");
 }

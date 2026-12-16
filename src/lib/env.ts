@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 /**
- * Variables de entorno validadas. Es el único lugar que lee `process.env`
+ * Variables de entorno validadas. Es el único lugar de `src` que lee `process.env`
  * (Prisma y Auth.js leen las suyas por su cuenta: acá se controla que estén).
  * `src/instrumentation.ts` lo carga al arrancar el servidor: si falta algo
  * obligatorio, el sitio no arranca.
@@ -9,6 +9,8 @@ import { z } from "zod";
 
 const optional = z.string().optional();
 const url = z.url({ protocol: /^https?$/, error: "tiene que ser una URL completa, por ejemplo https://tudominio.com" });
+
+const S3_REQUIRED = ["S3_BUCKET", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY", "S3_PUBLIC_URL"] as const;
 
 function buildSchema(production: boolean) {
   return z.object({
@@ -44,6 +46,15 @@ function buildSchema(production: boolean) {
 
     // Sin él, la ruta de recordatorios rechaza todos los pedidos.
     CRON_SECRET: z.string().min(16, "es muy corto (mínimo 16 caracteres)").optional(),
+
+    S3_BUCKET: optional,
+    S3_ACCESS_KEY_ID: optional,
+    S3_SECRET_ACCESS_KEY: optional,
+    S3_PUBLIC_URL: url.optional(),
+    S3_ENDPOINT: url.optional(),
+    S3_REGION: z.string().default("auto"),
+
+    SENTRY_DSN: url.optional(),
   });
 }
 
@@ -54,8 +65,13 @@ export function parseEnv(source: Record<string, string | undefined>): Env {
   // En .env.example las opcionales van como "": vacía es lo mismo que ausente.
   const filled = Object.fromEntries(Object.entries(source).filter(([, v]) => v?.trim()));
   const result = buildSchema(filled.NODE_ENV === "production").safeParse(filled);
-  if (result.success) return result.data;
-  const lines = result.error.issues.map((i) => `  - ${i.path.join(".")}: ${i.message}`);
+  const lines = result.success ? [] : result.error.issues.map((i) => `  - ${i.path.join(".")}: ${i.message}`);
+  // Con S3 a medias las fotos irían al disco sin avisar (y en muchos hostings se pierden).
+  const missing = S3_REQUIRED.filter((k) => !filled[k]);
+  if (missing.length > 0 && missing.length < S3_REQUIRED.length) {
+    lines.push(...missing.map((k) => `  - ${k}: falta para usar S3/R2 (o vaciá todas las S3_*)`));
+  }
+  if (result.success && lines.length === 0) return result.data;
   throw new Error(`Configuración inválida. Revisá el archivo .env (guía en .env.example):\n${lines.join("\n")}`);
 }
 

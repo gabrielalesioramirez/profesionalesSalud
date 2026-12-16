@@ -5,9 +5,11 @@ import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { headers } from "next/headers";
 import { z } from "zod";
+import { audit } from "@/lib/audit";
 import { prisma } from "@/lib/db";
 import { getCurrentUser, isAdmin } from "@/lib/session";
 import { BookingError, canPatientChange, createAppointment } from "@/lib/booking";
+import { logError } from "@/lib/log";
 import { notify } from "@/lib/notifications";
 import { closeWaitlistOnBooking, newConfirmToken, offerReleasedSlot, OPEN_PER_EMAIL, WAITLIST_UNCLOSED } from "@/lib/waitlist";
 import { isDateKey, isTimeKey, zonedDate } from "@/lib/time";
@@ -90,7 +92,7 @@ export async function bookAppointment(_: FormState, formData: FormData): Promise
     bookedStart = appt.start;
   } catch (error) {
     if (error instanceof BookingError) return { ok: false, message: error.message };
-    console.error(error);
+    await logError("reserva", error);
     return { ok: false, message: "No pudimos registrar el turno. Probá de nuevo en unos segundos." };
   }
 
@@ -111,7 +113,7 @@ export async function bookAppointment(_: FormState, formData: FormData): Promise
   // Al reprogramar se libera el horario anterior: avisos después de responder.
   if (original) {
     const freed = original;
-    after(() => offerReleasedSlot(freed).catch((e) => console.error("[lista de espera]", e)));
+    after(() => offerReleasedSlot(freed).catch((e) => logError("lista de espera", e)));
   }
   revalidatePath("/mis-turnos");
   revalidatePath("/admin");
@@ -126,12 +128,18 @@ export async function cancelOwnAppointment(formData: FormData) {
   if (!appt || appt.patientId !== user.id) redirect("/mis-turnos");
   if (!canPatientChange(appt)) redirect("/mis-turnos?error=politica");
 
-  await prisma.appointment.update({
-    where: { id },
-    data: { status: "CANCELLED", cancelledAt: new Date() },
-  });
+  await prisma.$transaction([
+    prisma.appointment.update({ where: { id }, data: { status: "CANCELLED", cancelledAt: new Date() } }),
+    audit(prisma, {
+      actorId: user.id,
+      action: "APPOINTMENT_STATUS",
+      entity: "Appointment",
+      entityId: id,
+      data: { from: appt.status, to: "CANCELLED" },
+    }),
+  ]);
   after(() => notify({ type: "APPOINTMENT_CANCELLED", appointmentId: id, by: "PATIENT" }));
-  after(() => offerReleasedSlot(appt).catch((e) => console.error("[lista de espera]", e)));
+  after(() => offerReleasedSlot(appt).catch((e) => logError("lista de espera", e)));
   revalidatePath("/mis-turnos");
   revalidatePath("/admin");
   redirect("/mis-turnos?cancelado=1");

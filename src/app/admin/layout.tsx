@@ -16,6 +16,7 @@ const baseItems: NavItem[] = [
   { href: "/admin/coberturas", label: "Coberturas" },
   { href: "/admin/galeria", label: "Galería" },
   { href: "/admin/configuracion", label: "Configuración" },
+  { href: "/admin/auditoria", label: "Auditoría" },
 ];
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {

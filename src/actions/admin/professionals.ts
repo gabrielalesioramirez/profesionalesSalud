@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { Role } from "@prisma/client";
 import { z } from "zod";
+import { audit } from "@/lib/audit";
 import { prisma } from "@/lib/db";
 import { hashPassword } from "@/lib/password";
 import { requireAdmin, revokeSessions } from "@/lib/session";
@@ -47,7 +48,10 @@ async function checkRevoke(userId: string, currentUserId: string) {
 async function revokeAccess(userId: string, currentUserId: string) {
   const error = await checkRevoke(userId, currentUserId);
   if (error) return error;
-  await prisma.user.update({ where: { id: userId }, data: { role: "PATIENT", ...revokeSessions } });
+  await prisma.$transaction([
+    prisma.user.update({ where: { id: userId }, data: { role: "PATIENT", ...revokeSessions } }),
+    audit(prisma, { actorId: currentUserId, action: "ACCESS_REVOKED", entity: "User", entityId: userId }),
+  ]);
   return null;
 }
 
@@ -60,7 +64,11 @@ type ExistingUser = { id: string; role: Role; emailVerified: Date | null };
  *   se exige una contraseña nueva, se reemplaza la anterior y se cierran sus sesiones.
  * Devuelve un FormState de error o null si se pudo.
  */
-async function grantAccessToExisting(existing: ExistingUser, loginPassword: string | undefined): Promise<FormState> {
+async function grantAccessToExisting(
+  existing: ExistingUser,
+  loginPassword: string | undefined,
+  currentUserId: string,
+): Promise<FormState> {
   const activeAppointments = await prisma.appointment.count({
     where: { patientId: existing.id, status: { in: ["PENDING", "CONFIRMED"] }, start: { gt: new Date() } },
   });
@@ -88,6 +96,13 @@ async function grantAccessToExisting(existing: ExistingUser, loginPassword: stri
     prisma.waitlistEntry.updateMany({
       where: { userId: existing.id, status: { in: ACTIVE_WAITLIST } },
       data: { status: "CLOSED", closedAt: new Date() },
+    }),
+    audit(prisma, {
+      actorId: currentUserId,
+      action: "ACCESS_GRANTED",
+      entity: "User",
+      entityId: existing.id,
+      data: { newAccount: false, newPassword: !!loginPassword },
     }),
   ]);
   return null;
@@ -133,30 +148,43 @@ export async function saveProfessional(_: FormState, formData: FormData): Promis
     if (existing && existing.id === previous?.userId) {
       // Misma cuenta ya vinculada: solo se cambia la contraseña si se cargó una.
       if (loginPassword) {
-        await prisma.user.update({
-          where: { id: existing.id },
-          data: { passwordHash: await hashPassword(loginPassword), ...revokeSessions },
-        });
+        await prisma.$transaction([
+          prisma.user.update({
+            where: { id: existing.id },
+            data: { passwordHash: await hashPassword(loginPassword), ...revokeSessions },
+          }),
+          audit(prisma, { actorId: me.id, action: "ACCESS_PASSWORD", entity: "User", entityId: existing.id }),
+        ]);
       }
       userId = existing.id;
     } else if (existing) {
-      const error = await grantAccessToExisting(existing, loginPassword);
+      const error = await grantAccessToExisting(existing, loginPassword, me.id);
       if (error) return error;
       userId = existing.id;
     } else {
       if (!loginPassword) {
         return { ok: false, message: "Definí una contraseña inicial para la nueva cuenta.", errors: { loginPassword: "Requerida." } };
       }
-      const created = await prisma.user.create({
-        data: {
-          email: loginEmail,
-          name: data.name,
-          role: "ADMIN",
-          passwordHash: await hashPassword(loginPassword),
-          emailVerified: new Date(), // creada desde el panel
-        },
+      const passwordHash = await hashPassword(loginPassword);
+      userId = await prisma.$transaction(async (tx) => {
+        const created = await tx.user.create({
+          data: {
+            email: loginEmail,
+            name: data.name,
+            role: "ADMIN",
+            passwordHash,
+            emailVerified: new Date(), // creada desde el panel
+          },
+        });
+        await audit(tx, {
+          actorId: me.id,
+          action: "ACCESS_GRANTED",
+          entity: "User",
+          entityId: created.id,
+          data: { newAccount: true, newPassword: true },
+        });
+        return created.id;
       });
-      userId = created.id;
     }
   } else if (id) {
     userId = null; // se desvincula la cuenta
@@ -207,8 +235,15 @@ export async function deleteProfessional(formData: FormData) {
     if (error) redirect("/admin/profesionales?error=acceso");
   }
   const history = await prisma.appointment.count({ where: { professionalId: id } });
+  const log = audit(prisma, {
+    actorId: me.id,
+    action: "DELETED",
+    entity: "Professional",
+    entityId: id,
+    data: { name: pro.name, kept: history > 0 },
+  });
   if (history === 0) {
-    await prisma.professional.delete({ where: { id } });
+    await prisma.$transaction([prisma.professional.delete({ where: { id } }), log]);
   } else {
     await prisma.$transaction([
       prisma.professional.update({ where: { id }, data: { active: false, deletedAt: new Date(), userId: null } }),
@@ -220,6 +255,7 @@ export async function deleteProfessional(formData: FormData) {
         where: { professionalId: id, status: { not: "CLOSED" } },
         data: { professionalId: null },
       }),
+      log,
     ]);
   }
   revalidatePath("/", "layout");

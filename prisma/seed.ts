@@ -33,6 +33,7 @@ async function main() {
   await prisma.professional.deleteMany();
   await prisma.service.deleteMany();
   await prisma.rateLimit.deleteMany();
+  await prisma.auditLog.deleteMany();
   await prisma.verificationToken.deleteMany();
   await prisma.user.deleteMany();
   await prisma.insurance.deleteMany();

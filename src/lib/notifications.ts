@@ -5,6 +5,7 @@ import { prisma } from "@/lib/db";
 import { composeEmail, firstName } from "@/lib/email-template";
 import { env } from "@/lib/env";
 import { appointmentEvent, buildIcs } from "@/lib/ics";
+import { logError } from "@/lib/log";
 import { appUrl, sendEmail, sendWhatsAppTemplate, type SendStatus } from "@/lib/messaging";
 import { formatDateTime } from "@/lib/time";
 
@@ -129,7 +130,7 @@ export async function notify(event: NotificationEvent) {
         : undefined,
     });
   } catch (e) {
-    console.error("[notificación]", event.type, e);
+    await logError(`notificación ${event.type}`, e);
   }
 }
 
@@ -191,8 +192,8 @@ export async function sendDueReminders(now = new Date()) {
     });
     if (claim.count === 0) continue;
 
-    const statuses = await sendReminder(a).catch((e): SendStatus[] => {
-      console.error("[recordatorio]", a.id, e);
+    const statuses = await sendReminder(a).catch(async (e): Promise<SendStatus[]> => {
+      await logError("recordatorio", e);
       return ["FAILED"];
     });
     if (statuses.includes("SENT")) {
