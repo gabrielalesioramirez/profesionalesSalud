@@ -1,0 +1,18 @@
+# Las versiones menores y de parche llegan juntas en un pull request semanal.
+# Las mayores llegan de a una: revisá su guía de migración antes de aceptarlas.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      menores-y-parches:
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      menores-y-parches:
+        update-types: [minor, patch]

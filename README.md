@@ -277,6 +277,8 @@ Para usar el Edge o el Chrome ya instalado en vez de descargar Chromium, definí
 
 `.github/workflows/ci.yml` corre en cada push y pull request: migraciones, typecheck, lint, formato, Vitest y build, y Playwright en un job aparte. No necesita secretos.
 
+Dependabot (`.github/dependabot.yml`) propone actualizaciones una vez por semana: las menores y de parche juntas, y las mayores de a una.
+
 ## Variables de entorno
 
 Se validan al arrancar (`src/lib/env.ts`): si falta una obligatoria o tiene un formato inválido, el servidor no arranca y el error dice cuál es. Una variable vacía cuenta como ausente.
