@@ -27,7 +27,6 @@ const statusTone: Record<AppointmentStatus, Tone> = {
   NO_SHOW: "danger",
 };
 
-export function StatusBadge({ status }: { status: string }) {
-  const s = status as AppointmentStatus;
-  return <Badge tone={statusTone[s] ?? "neutral"}>{STATUS_LABEL[s] ?? status}</Badge>;
+export function StatusBadge({ status }: { status: AppointmentStatus }) {
+  return <Badge tone={statusTone[status]}>{STATUS_LABEL[status]}</Badge>;
 }

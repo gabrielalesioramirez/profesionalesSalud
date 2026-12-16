@@ -8,10 +8,10 @@ Molde reutilizable para consultorios de kinesiología, psicología, estética y 
 |---|---|---|
 | Framework | **Next.js 15** (App Router, Server Actions) + React 19 | Un solo proyecto para el sitio, la API y el panel; se despliega fácil (Vercel, Railway, VPS) |
 | Lenguaje | **TypeScript** estricto + **zod** | Tipado de punta a punta y validación en el servidor |
-| Base de datos | **Prisma 6** + **SQLite** en local / **PostgreSQL** en producción | Funciona sin instalar nada; para producción se cambia una línea |
+| Base de datos | **Prisma 6** + **PostgreSQL 16**, con migraciones | El mismo motor en desarrollo (Docker) y en producción |
 | Auth | **Auth.js v5** (Google OAuth + email/contraseña, sesión JWT) | Dos roles: `PATIENT` y `ADMIN`; verificación de email y recuperación de contraseña |
 | Estilos | **Tailwind CSS 4** con paleta en variables CSS | Se cambia la marca desde un solo archivo |
-| Calidad | **ESLint** (`npm run lint`) + **Vitest** (`npm test`) | Los tests usan una base SQLite propia (`prisma/test.db`) |
+| Calidad | **ESLint** (`npm run lint`) + **Vitest** (`npm test`) | Los tests usan una base propia (`consultorio_test`) en el mismo Postgres |
 
 ## Estructura
 
@@ -21,7 +21,8 @@ src/
   auth.ts                 ← Auth.js: Google + credenciales, rol en la sesión
   lib/
     availability.ts       ← motor de disponibilidad y cupos
-    booking.ts            ← creación transaccional de turnos y política de cancelación
+    booking.ts            ← creación transaccional de turnos (con reintentos) y política de cancelación
+    env.ts                ← variables de entorno validadas; único lugar que lee process.env
     time.ts               ← fechas en la zona horaria del consultorio
     ics.ts                ← .ics y enlace a Google Calendar
     notifications.ts      ← punto único para email/WhatsApp (hoy registra en consola)
@@ -32,6 +33,7 @@ src/
     session.ts            ← usuario actual y versión de sesión
     rate-limit.ts         ← límites de intentos (contadores en la base)
     captcha.ts            ← validación de Cloudflare Turnstile
+  instrumentation.ts      ← valida el entorno al arrancar el servidor
   actions/                ← Server Actions (reserva, perfil, auth, ABM del panel)
   app/
     (site)/               ← sitio público: /, /reservar, /ingresar, /registro, /mis-turnos, /mi-cuenta,
@@ -41,8 +43,10 @@ src/
   components/             ← ui/, site/, booking/, admin/, auth/
 prisma/
   schema.prisma           ← esquema de datos
+  migrations/             ← migraciones SQL (se suben al repositorio)
   seed.ts                 ← consultorio de ejemplo
 tests/                    ← tests de Vitest
+docker-compose.yml        ← Postgres 16 para desarrollo
 ```
 
 ## Roles
@@ -67,7 +71,7 @@ tests/                    ← tests de Vitest
 
 - **User**: pacientes, profesionales y admins (rol, teléfono, cobertura, nº de afiliado, notas, `emailVerified`, `sessionVersion`).
 - **VerificationToken**: tokens de un solo uso (`VERIFY_EMAIL`, `RESET_PASSWORD`), guardados como hash, con vencimiento y fecha de uso.
-- **Professional**: perfil público (título, matrícula, especialidad, bio, foto) y cuenta de acceso opcional (`userId`).
+- **Professional**: perfil público (título, matrícula, especialidad, bio, foto) y cuenta de acceso opcional (`userId`). `deletedAt` marca el borrado lógico.
 - **Service**: nombre, categoría, duración, **capacity** (pacientes por turno), modalidad, precio orientativo, activo.
 - **ProfessionalService**: qué servicios atiende cada profesional.
 - **AvailabilityRule**: franja semanal (día, desde, hasta, intervalo entre inicios de turno).
@@ -79,6 +83,15 @@ tests/                    ← tests de Vitest
 - **RateLimit**: contadores del rate limit (clave, cantidad, fin de la ventana).
 - **ClinicSettings**: configuración editable desde el panel; `maxConcurrentPatients` es la cantidad de pacientes que puede haber en el local al mismo tiempo (0 = sin límite).
 
+Los roles, estados, modalidades y categorías son `enum` de Prisma: la base rechaza cualquier otro valor. Las etiquetas en español están en `src/lib/constants.ts`.
+
+### Borrado e historial
+
+- Los turnos son historia clínica: la base impide (`onDelete: Restrict`) borrar un paciente, un profesional o un servicio que tenga turnos.
+- **Profesionales**: *Eliminar* borra del todo a quien nunca tuvo turnos. Si tiene historial, es un borrado lógico: sale del sitio y del panel, pierde el acceso y sus horarios, y sus turnos pasados se conservan con su nombre. Con turnos próximos no se puede eliminar.
+- **Servicios**: con turnos no se eliminan, se desactivan.
+- **Pacientes**: el panel no tiene opción para borrarlos.
+
 ## Reglas de disponibilidad y cupos
 
 Para un profesional P, un servicio S y un día D (en hora local del consultorio):
@@ -89,7 +102,7 @@ Para un profesional P, un servicio S y un día D (en hora local del consultorio)
 4. **Cupos:** los turnos activos de P con el mismo servicio y el mismo inicio comparten el bloque. Cupos libres = `S.capacity − ocupados`.
 5. Cualquier otro turno activo de P que se superponga (otro servicio u otro horario) bloquea el horario.
 6. **Límite del local:** se calcula el pico de pacientes presentes en el consultorio durante el turno, sumando todos los profesionales. Cupos libres = mín(cupo del servicio, límite − pico). Si llega a 0, el horario deja de ofrecerse y el paciente puede anotarse en la lista de espera. Se configura en *Panel → Configuración*.
-7. Al confirmar se repite el cálculo dentro de una transacción serializable, así no se venden más cupos de los que hay. El paciente tampoco puede tener dos turnos superpuestos.
+7. Al confirmar se repite el cálculo dentro de una transacción serializable, así no se venden más cupos de los que hay. Si choca con otra reserva simultánea se reintenta hasta 3 veces; si no alcanza, se le pide al paciente que pruebe de nuevo. El paciente tampoco puede tener dos turnos superpuestos.
 
 Política: el paciente cancela o reprograma online hasta `cancellationHours` antes.
 
@@ -105,7 +118,7 @@ Los avisos se envían después de responder al usuario (`after` de Next.js), as�
 
 ## Puesta en marcha local
 
-Requisitos: Node 20 o superior.
+Requisitos: Node 20 o superior y [Docker Desktop](https://www.docker.com/products/docker-desktop/) (o un Postgres 16 propio: en ese caso, poné su URL en `DATABASE_URL` y salteá `docker compose`).
 
 ```powershell
 npm install
@@ -119,10 +132,14 @@ Copy-Item .env.example .env
 npx auth secret
 ```
 
-(o pegá en `AUTH_SECRET` cualquier cadena aleatoria larga)
+(si `npx auth secret` lo escribe en `.env.local`, también sirve; o pegá en `AUTH_SECRET` una cadena aleatoria de 32 caracteres o más)
 
 ```powershell
-npm run db:push
+docker compose up -d --wait
+```
+
+```powershell
+npm run db:deploy
 ```
 
 ```powershell
@@ -148,7 +165,20 @@ Abrí http://localhost:3000.
 
 Todas tienen el email verificado. `npm run db:reset` borra todo y vuelve a cargar los datos de ejemplo (los turnos se generan relativos a la fecha actual).
 
+### Cambiar el esquema
+
+Editá `prisma/schema.prisma` y ejecutá `npm run db:migrate -- --name descripcion_del_cambio`: genera la migración en `prisma/migrations/` y la aplica en tu base. Subila al repositorio junto con el cambio. No edites una migración que ya se aplicó en producción.
+
+| Script | Qué hace |
+|---|---|
+| `npm run db:migrate` | Crea y aplica migraciones en desarrollo |
+| `npm run db:deploy` | Aplica las migraciones pendientes (producción, o la primera vez en local) |
+| `npm run db:reset` | **Borra toda la base**, la recrea y carga los datos de ejemplo. Solo para desarrollo |
+| `npm run db:seed` | Reemplaza los datos por los de ejemplo. Solo para desarrollo |
+
 ### Chequeos
+
+Los tests necesitan Postgres corriendo. Crean y usan la base `consultorio_test` (se puede cambiar con `TEST_DATABASE_URL`) y la vacían en cada corrida: nunca tocan la de `DATABASE_URL`.
 
 ```bash
 npm run typecheck
@@ -158,10 +188,12 @@ npm test
 
 ## Variables de entorno
 
+Se validan al arrancar (`src/lib/env.ts`): si falta una obligatoria o tiene un formato inválido, el servidor no arranca y el error dice cuál es. Una variable vacía cuenta como ausente.
+
 | Variable | Descripción |
 |---|---|
-| `DATABASE_URL` | `file:./dev.db` en local. En producción, la URL de Postgres |
-| `AUTH_SECRET` | Secreto para firmar las sesiones (obligatorio) |
+| `DATABASE_URL` | URL de Postgres (obligatoria). En local, la de `docker-compose.yml`, con `127.0.0.1`: en Windows, `localhost` demora cada conexión unos 2 s y puede hacer fallar reservas simultáneas |
+| `AUTH_SECRET` | Secreto para firmar las sesiones (obligatorio, mínimo 32 caracteres) |
 | `AUTH_TRUST_HOST` | `true` detrás de un proxy o en local |
 | `AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET` | Credenciales de Google OAuth. Si están vacías, el botón de Google no aparece |
 | `TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY` | Captcha de Cloudflare Turnstile (opcional). Se crean gratis en el panel de Cloudflare → Turnstile |
@@ -172,7 +204,7 @@ Cada canal se activa al completar sus variables. Sin configurar, los avisos igua
 
 | Variable | Descripción |
 |---|---|
-| `APP_URL` | URL pública del sitio, usada en los enlaces de los avisos y de los emails de verificación y recuperación |
+| `APP_URL` | Obligatoria en producción. URL pública del sitio, usada en los enlaces de los avisos y de los emails de verificación y recuperación |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` | Servidor SMTP. El puerto 465 usa TLS directo; el 587, STARTTLS |
 | `EMAIL_FROM` | Remitente, por ejemplo `Espacio Raíz <turnos@tudominio.com>` |
 | `WHATSAPP_TOKEN` | Token de acceso de la app de Meta (idealmente de un usuario del sistema) |
@@ -211,7 +243,15 @@ Quien entra con Google queda como paciente; si el email ya existía, se vincula 
 
 ## Producción
 
-- En `prisma/schema.prisma`, cambiá `provider = "postgresql"`, poné la URL de Postgres en `DATABASE_URL` y ejecutá `npx prisma db push` (o migraciones con `prisma migrate`).
+- Configurá `DATABASE_URL`, `AUTH_SECRET` y `APP_URL` (las tres son obligatorias). En cada publicación, en este orden:
+  1. `npm ci`
+  2. `npm run build` (no necesita los secretos)
+  3. `npm run db:deploy` (aplica las migraciones pendientes con `prisma migrate deploy`)
+  4. `npm start`
+
+  En Vercel, el comando de build es `npm run db:deploy && npm run build`. Hacé una copia de la base antes de publicar una versión con migraciones.
+- **No ejecutes `db:seed` ni `db:reset` en producción**: borran los datos.
+- **Bases anteriores en SQLite**: los datos no se pasan solos. La migración inicial arranca con una base vacía.
 - **Cuentas existentes**: `emailVerified` arranca vacío en las cuentas que ya existían, así que sus titulares tienen que confirmar el email antes de reservar (desde *Mis turnos* → *Reenviar email*). Configurá el SMTP y `APP_URL` antes de publicar: sin ellos, nadie que se registre puede confirmar su email.
 - Las fotos se guardan en `public/uploads`. En hostings sin disco persistente (Vercel), reemplazá `saveUpload` en `src/lib/uploads.ts` por S3, R2 o Vercel Blob.
 - Para enviar recordatorios por email o WhatsApp, implementá los canales en `src/lib/notifications.ts` y programá un cron que busque turnos de las próximas 24 h.

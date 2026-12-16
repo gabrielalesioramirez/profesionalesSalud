@@ -1,8 +1,10 @@
+import type { Role } from "@prisma/client";
 import NextAuth, { CredentialsSignin, type NextAuthConfig } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import Google from "next-auth/providers/google";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
+import { env } from "@/lib/env";
 import { verifyPassword } from "@/lib/password";
 import { clientIp, limit, LIMITS } from "@/lib/rate-limit";
 
@@ -11,7 +13,7 @@ export class RateLimitedSignin extends CredentialsSignin {
   code = "rate_limited";
 }
 
-export const googleEnabled = Boolean(process.env.AUTH_GOOGLE_ID && process.env.AUTH_GOOGLE_SECRET);
+export const googleEnabled = Boolean(env.AUTH_GOOGLE_ID && env.AUTH_GOOGLE_SECRET);
 
 const credentialsSchema = z.object({
   email: z.string().trim().toLowerCase().email(),
@@ -87,7 +89,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     session({ session, token }) {
       if (session.user) {
         session.user.id = (token.uid as string) ?? "";
-        session.user.role = (token.role as string) ?? "PATIENT";
+        session.user.role = (token.role as Role) ?? "PATIENT";
         session.user.sessionVersion = typeof token.sv === "number" ? token.sv : -1;
       }
       return session;

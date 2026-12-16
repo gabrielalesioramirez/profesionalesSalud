@@ -2,7 +2,7 @@ import Link from "next/link";
 import { clinicConfig } from "@/config/clinic";
 import { prisma } from "@/lib/db";
 import { formatDuration, formatPrice, initials, whatsappLink } from "@/lib/format";
-import { MODALITY_LABEL, groupFormatLabel, type Modality } from "@/lib/constants";
+import { MODALITY_LABEL, groupFormatLabel } from "@/lib/constants";
 import { ButtonLink } from "@/components/ui/button";
 import { CoverageSearch } from "@/components/site/coverage-search";
 import { ServiceCarousel } from "@/components/site/service-carousel";
@@ -42,7 +42,7 @@ export default async function HomePage() {
     description: s.description,
     category: s.category,
     duration: formatDuration(s.durationMin),
-    modality: MODALITY_LABEL[s.modality as Modality],
+    modality: MODALITY_LABEL[s.modality],
     format: groupFormatLabel(s.capacity),
     price: s.price != null ? formatPrice(s.price) : null,
   }));

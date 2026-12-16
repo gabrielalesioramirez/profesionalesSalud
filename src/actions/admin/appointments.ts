@@ -52,7 +52,7 @@ export async function staffReschedule(_: FormState, formData: FormData): Promise
       professionalId: appt.professionalId,
       serviceId: appt.serviceId,
       start: zonedDate(parsed.data.date, parsed.data.time),
-      modality: appt.modality === "ONLINE" ? "ONLINE" : "IN_PERSON",
+      modality: appt.modality,
       coverage: appt.coverage,
       notes: appt.notes,
       replaceAppointmentId: appt.id,

@@ -1,6 +1,18 @@
+import type {
+  AppointmentStatus,
+  GalleryCategory,
+  InsuranceKind,
+  Modality,
+  Role,
+  WaitlistStatus,
+} from "@prisma/client";
+
+// Los tipos salen de los enums de prisma/schema.prisma. Acá van las listas (para zod y
+// los formularios) y las etiquetas. Solo se importan tipos: este archivo también se usa en el cliente.
+export type { AppointmentStatus, GalleryCategory, InsuranceKind, Modality, Role, WaitlistStatus };
+
 /** PATIENT reserva turnos. ADMIN gestiona el consultorio (incluye a los profesionales con acceso al panel) y no puede reservar. */
-export const ROLES = ["PATIENT", "ADMIN"] as const;
-export type Role = (typeof ROLES)[number];
+export const ROLES = ["PATIENT", "ADMIN"] as const satisfies readonly Role[];
 
 export const APPOINTMENT_STATUSES = [
   "PENDING",
@@ -8,8 +20,7 @@ export const APPOINTMENT_STATUSES = [
   "COMPLETED",
   "CANCELLED",
   "NO_SHOW",
-] as const;
-export type AppointmentStatus = (typeof APPOINTMENT_STATUSES)[number];
+] as const satisfies readonly AppointmentStatus[];
 
 /** Estados que ocupan cupo en la agenda. */
 export const ACTIVE_STATUSES: AppointmentStatus[] = ["PENDING", "CONFIRMED", "COMPLETED"];
@@ -22,31 +33,27 @@ export const STATUS_LABEL: Record<AppointmentStatus, string> = {
   NO_SHOW: "Ausente",
 };
 
-export const MODALITIES = ["IN_PERSON", "ONLINE", "BOTH"] as const;
-export type Modality = (typeof MODALITIES)[number];
+export const MODALITIES = ["IN_PERSON", "ONLINE", "BOTH"] as const satisfies readonly Modality[];
 export const MODALITY_LABEL: Record<Modality, string> = {
   IN_PERSON: "Presencial",
   ONLINE: "Online",
   BOTH: "Presencial u online",
 };
 
-export const INSURANCE_KINDS = ["OBRA_SOCIAL", "PREPAGA", "PARTICULAR"] as const;
-export type InsuranceKind = (typeof INSURANCE_KINDS)[number];
+export const INSURANCE_KINDS = ["OBRA_SOCIAL", "PREPAGA", "PARTICULAR"] as const satisfies readonly InsuranceKind[];
 export const INSURANCE_KIND_LABEL: Record<InsuranceKind, string> = {
   OBRA_SOCIAL: "Obra social",
   PREPAGA: "Prepaga",
   PARTICULAR: "Particular",
 };
 
-export const GALLERY_CATEGORIES = ["SPACE", "TEAM"] as const;
-export type GalleryCategory = (typeof GALLERY_CATEGORIES)[number];
+export const GALLERY_CATEGORIES = ["SPACE", "TEAM"] as const satisfies readonly GalleryCategory[];
 export const GALLERY_CATEGORY_LABEL: Record<GalleryCategory, string> = {
   SPACE: "Espacio",
   TEAM: "Equipo",
 };
 
-export const WAITLIST_STATUSES = ["PENDING_CONFIRMATION", "OPEN", "NOTIFIED", "CLOSED"] as const;
-export type WaitlistStatus = (typeof WAITLIST_STATUSES)[number];
+export const WAITLIST_STATUSES = ["PENDING_CONFIRMATION", "OPEN", "NOTIFIED", "CLOSED"] as const satisfies readonly WaitlistStatus[];
 export const WAITLIST_STATUS_LABEL: Record<WaitlistStatus, string> = {
   PENDING_CONFIRMATION: "Sin confirmar",
   OPEN: "En espera",

@@ -1,5 +1,6 @@
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
+import { TEST_DATABASE_URL } from "./tests/global-setup";
 
 export default defineConfig({
   resolve: {
@@ -12,8 +13,12 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["tests/**/*.test.ts"],
-    // Base SQLite propia de los tests (prisma/test.db), recreada en cada corrida.
-    env: { DATABASE_URL: "file:./test.db", APP_URL: "http://localhost:3000" },
+    // Base propia de los tests: nunca se usa la de DATABASE_URL, porque se vacía en cada test.
+    env: {
+      DATABASE_URL: TEST_DATABASE_URL,
+      AUTH_SECRET: "secreto-solo-para-los-tests-0123456789",
+      APP_URL: "http://localhost:3000",
+    },
     globalSetup: ["tests/global-setup.ts"],
     fileParallelism: false,
     testTimeout: 20_000,

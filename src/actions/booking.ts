@@ -157,7 +157,7 @@ export async function joinWaitlist(_: FormState, formData: FormData): Promise<Fo
   if (!rl.ok) return { ok: false, message: tooManyMessage(rl.retryAfterSec) };
   if (!user && !(await verifyCaptcha(formData, ip))) return { ok: false, message: CAPTCHA_ERROR };
 
-  const open = await prisma.waitlistEntry.count({ where: { email: d.email, status: { in: [...WAITLIST_UNCLOSED] } } });
+  const open = await prisma.waitlistEntry.count({ where: { email: d.email, status: { in: WAITLIST_UNCLOSED } } });
   if (open >= OPEN_PER_EMAIL) {
     return { ok: false, message: `Ya tenés ${OPEN_PER_EMAIL} pedidos abiertos en la lista de espera con ese email.` };
   }

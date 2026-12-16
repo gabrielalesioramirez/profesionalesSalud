@@ -1,5 +1,6 @@
 import "server-only";
-import { Prisma } from "@prisma/client";
+import { setTimeout as sleep } from "node:timers/promises";
+import { Prisma, type AppointmentModality, type AppointmentStatus } from "@prisma/client";
 import { clinicConfig } from "@/config/clinic";
 import { prisma } from "@/lib/db";
 import { getSlotsForDay } from "@/lib/availability";
@@ -13,12 +14,34 @@ type CreateInput = {
   professionalId: string;
   serviceId: string;
   start: Date;
-  modality: "IN_PERSON" | "ONLINE";
+  modality: AppointmentModality;
   coverage?: string | null;
   notes?: string | null;
   /** Si se reprograma: turno original que se cancela en la misma transacción. */
   replaceAppointmentId?: string;
 };
+
+const MAX_RETRIES = 3;
+
+/**
+ * Repite la transacción si Postgres la aborta por un conflicto con otra
+ * simultánea (P2034). La espera crece en cada intento y es aleatoria, para
+ * que dos reservas que chocaron no vuelvan a chocar.
+ */
+export async function withConflictRetry<T>(run: () => Promise<T>): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await run();
+    } catch (e) {
+      if (!(e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2034")) throw e;
+      if (attempt >= MAX_RETRIES) {
+        throw new BookingError("Ese horario se está reservando en este momento, probá de nuevo.");
+      }
+      const base = 50 * 2 ** attempt; // 50, 100 y 200 ms
+      await sleep(base + Math.random() * base);
+    }
+  }
+}
 
 /**
  * Crea un turno revalidando disponibilidad y cupos dentro de una
@@ -26,6 +49,10 @@ type CreateInput = {
  * el último cupo al mismo tiempo).
  */
 export async function createAppointment(input: CreateInput) {
+  return withConflictRetry(() => createAppointmentOnce(input));
+}
+
+function createAppointmentOnce(input: CreateInput) {
   return prisma.$transaction(
     async (tx) => {
       const link = await tx.professionalService.findUnique({
@@ -93,7 +120,7 @@ export async function createAppointment(input: CreateInput) {
 }
 
 /** ¿Puede el paciente cancelar/reprogramar según la política? */
-export function canPatientChange(a: { start: Date; status: string }, now = new Date()) {
+export function canPatientChange(a: { start: Date; status: AppointmentStatus }, now = new Date()) {
   if (!["PENDING", "CONFIRMED"].includes(a.status)) return false;
   const limit = a.start.getTime() - clinicConfig.booking.cancellationHours * 3_600_000;
   return now.getTime() <= limit;

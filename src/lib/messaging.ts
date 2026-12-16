@@ -1,6 +1,7 @@
 import "server-only";
 import nodemailer, { type Transporter } from "nodemailer";
 import { clinicConfig } from "@/config/clinic";
+import { env } from "@/lib/env";
 
 /**
  * Canales de envío. Cada uno se activa solo si sus variables de entorno
@@ -15,8 +16,6 @@ import { clinicConfig } from "@/config/clinic";
 export type SendStatus = "SENT" | "SKIPPED" | "FAILED";
 export type SendResult = { status: SendStatus; error?: string };
 
-const env = process.env;
-
 export const emailEnabled = Boolean(env.SMTP_HOST && env.EMAIL_FROM);
 export const whatsappEnabled = Boolean(
   env.WHATSAPP_TOKEN && env.WHATSAPP_PHONE_NUMBER_ID && env.WHATSAPP_TEMPLATE,
@@ -25,11 +24,10 @@ export const whatsappEnabled = Boolean(
 let transporter: Transporter | null = null;
 function getTransporter() {
   if (!transporter) {
-    const port = Number(env.SMTP_PORT ?? 587);
     transporter = nodemailer.createTransport({
       host: env.SMTP_HOST,
-      port,
-      secure: port === 465,
+      port: env.SMTP_PORT,
+      secure: env.SMTP_PORT === 465,
       auth: env.SMTP_USER ? { user: env.SMTP_USER, pass: env.SMTP_PASS } : undefined,
     });
   }
@@ -77,9 +75,8 @@ export async function sendWhatsAppTemplate(msg: { to: string; params: string[]; 
     console.info(`[whatsapp sin configurar] Para: ${msg.to}\n${msg.preview}\n`);
     return { status: "SKIPPED" };
   }
-  const version = env.WHATSAPP_API_VERSION || "v26.0";
   try {
-    const res = await fetch(`https://graph.facebook.com/${version}/${env.WHATSAPP_PHONE_NUMBER_ID}/messages`, {
+    const res = await fetch(`https://graph.facebook.com/${env.WHATSAPP_API_VERSION}/${env.WHATSAPP_PHONE_NUMBER_ID}/messages`, {
       method: "POST",
       headers: { Authorization: `Bearer ${env.WHATSAPP_TOKEN}`, "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -89,7 +86,7 @@ export async function sendWhatsAppTemplate(msg: { to: string; params: string[]; 
         type: "template",
         template: {
           name: env.WHATSAPP_TEMPLATE,
-          language: { code: env.WHATSAPP_TEMPLATE_LANG || "es_AR" },
+          language: { code: env.WHATSAPP_TEMPLATE_LANG },
           components: [{ type: "body", parameters: msg.params.map((text) => ({ type: "text", text })) }],
         },
       }),
@@ -108,8 +105,7 @@ export async function sendWhatsAppTemplate(msg: { to: string; params: string[]; 
 
 /** URL pública del sitio, para armar enlaces en los mensajes. */
 export function appUrl(path: string) {
-  const base = (env.APP_URL || env.AUTH_URL || "http://localhost:3000").replace(/\/$/, "");
-  return `${base}${path}`;
+  return `${env.APP_URL.replace(/\/$/, "")}${path}`;
 }
 
 export function escapeHtml(s: string) {

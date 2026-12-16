@@ -5,7 +5,7 @@ import { prisma } from "@/lib/db";
 import { getCurrentUser, isAdmin } from "@/lib/session";
 import { getNextAvailable, getSlotsByDay } from "@/lib/availability";
 import { canPatientChange } from "@/lib/booking";
-import { MODALITY_LABEL, groupFormatLabel, type Modality } from "@/lib/constants";
+import { MODALITY_LABEL, groupFormatLabel } from "@/lib/constants";
 import { formatDuration, formatPrice } from "@/lib/format";
 import {
   addDays,
@@ -259,7 +259,7 @@ async function ServiceStep({
                       {formatDuration(s.durationMin)}
                     </li>
                     <li className="rounded-full bg-primary-soft px-2.5 py-0.5 text-primary">
-                      {MODALITY_LABEL[s.modality as Modality]}
+                      {MODALITY_LABEL[s.modality]}
                     </li>
                     <li className="rounded-full bg-primary-soft px-2.5 py-0.5 text-primary">
                       {groupFormatLabel(s.capacity)}
@@ -636,7 +636,7 @@ function SelectedService({ service, changeHref }: { service: ServiceRow; changeH
         <p className="text-xs text-muted">Servicio</p>
         <p className="font-medium">{service.name}</p>
         <p className="text-xs text-muted">
-          {formatDuration(service.durationMin)} · {MODALITY_LABEL[service.modality as Modality]}
+          {formatDuration(service.durationMin)} · {MODALITY_LABEL[service.modality]}
         </p>
       </div>
       {changeHref && (

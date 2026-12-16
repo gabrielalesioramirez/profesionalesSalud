@@ -1,6 +1,6 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
-import { Prisma } from "@prisma/client";
+import { Prisma, type OfferTrigger, type WaitlistStatus } from "@prisma/client";
 import { clinicConfig } from "@/config/clinic";
 import { prisma } from "@/lib/db";
 import { getSlotsByDay, getSlotsForDay } from "@/lib/availability";
@@ -29,9 +29,9 @@ import { hashToken } from "@/lib/tokens";
  */
 
 /** Pedidos que pueden recibir avisos. */
-export const ACTIVE_WAITLIST = ["OPEN", "NOTIFIED"];
+export const ACTIVE_WAITLIST: WaitlistStatus[] = ["OPEN", "NOTIFIED"];
 /** Pedidos abiertos (cuentan para el máximo por email y se cierran al reservar). */
-export const WAITLIST_UNCLOSED = ["PENDING_CONFIRMATION", "OPEN", "NOTIFIED"] as const;
+export const WAITLIST_UNCLOSED: WaitlistStatus[] = ["PENDING_CONFIRMATION", "OPEN", "NOTIFIED"];
 export const OPEN_PER_EMAIL = 3;
 
 export function newConfirmToken() {
@@ -94,7 +94,7 @@ function composeMessages(o: { name: string; service: string; professional: strin
 }
 
 /** Registra la oferta y envía email + WhatsApp. Devuelve null si ya se había ofrecido ese horario. */
-async function sendOffer(entryId: string, slot: Slot, trigger: "RELEASE" | "MANUAL") {
+async function sendOffer(entryId: string, slot: Slot, trigger: OfferTrigger) {
   const entry = await prisma.waitlistEntry.findUnique({ where: { id: entryId }, include: { service: true } });
   const professional = await prisma.professional.findUnique({ where: { id: slot.professionalId } });
   // Nunca se avisa a un email sin confirmar ni a un pedido cerrado.
@@ -251,7 +251,7 @@ export async function closeWaitlistOnBooking(o: {
 }) {
   const entries = await prisma.waitlistEntry.findMany({
     where: {
-      status: { in: [...WAITLIST_UNCLOSED] },
+      status: { in: WAITLIST_UNCLOSED },
       serviceId: o.serviceId,
       OR: [{ userId: o.userId }, { email: o.email.toLowerCase() }],
     },

@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import type { Role } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { hashPassword } from "@/lib/password";
@@ -50,7 +51,7 @@ async function revokeAccess(userId: string, currentUserId: string) {
   return null;
 }
 
-type ExistingUser = { id: string; role: string; emailVerified: Date | null };
+type ExistingUser = { id: string; role: Role; emailVerified: Date | null };
 
 /**
  * Da acceso al panel a una cuenta que ya existe.
@@ -85,7 +86,7 @@ async function grantAccessToExisting(existing: ExistingUser, loginPassword: stri
     }),
     // Un ADMIN no reserva: se cierran sus pedidos en lista de espera.
     prisma.waitlistEntry.updateMany({
-      where: { userId: existing.id, status: { in: [...ACTIVE_WAITLIST] } },
+      where: { userId: existing.id, status: { in: ACTIVE_WAITLIST } },
       data: { status: "CLOSED", closedAt: new Date() },
     }),
   ]);
@@ -108,7 +109,10 @@ export async function saveProfessional(_: FormState, formData: FormData): Promis
   }
   const finalPhoto = uploaded ?? (photoUrl || null);
 
-  const previous = id ? await prisma.professional.findUnique({ where: { id }, select: { userId: true } }) : null;
+  const previous = id
+    ? await prisma.professional.findFirst({ where: { id, deletedAt: null }, select: { userId: true } })
+    : null;
+  if (id && !previous) return { ok: false, message: "Ese profesional ya no existe." };
 
   // Cuenta de acceso al panel (opcional). Quien tenga acceso es ADMIN y no puede reservar turnos.
   const existing = loginEmail
@@ -181,22 +185,43 @@ export async function saveProfessional(_: FormState, formData: FormData): Promis
 export async function toggleProfessional(formData: FormData) {
   await requireAdmin();
   const id = String(formData.get("id"));
-  const p = await prisma.professional.findUniqueOrThrow({ where: { id } });
+  const p = await prisma.professional.findFirstOrThrow({ where: { id, deletedAt: null } });
   await prisma.professional.update({ where: { id }, data: { active: !p.active } });
   revalidatePath("/", "layout");
 }
 
+/**
+ * Sin turnos, se borra de verdad. Con historial, el borrado es lógico: sale del sitio
+ * y del panel, pero sus turnos (historia clínica) se conservan con su nombre.
+ */
 export async function deleteProfessional(formData: FormData) {
   const me = await requireAdmin();
   const id = String(formData.get("id"));
-  const count = await prisma.appointment.count({ where: { professionalId: id } });
-  if (count > 0) redirect("/admin/profesionales?error=con-turnos");
-  const pro = await prisma.professional.findUniqueOrThrow({ where: { id } });
+  const pro = await prisma.professional.findFirstOrThrow({ where: { id, deletedAt: null } });
+  const upcoming = await prisma.appointment.count({
+    where: { professionalId: id, status: { in: ["PENDING", "CONFIRMED"] }, end: { gt: new Date() } },
+  });
+  if (upcoming > 0) redirect("/admin/profesionales?error=con-turnos");
   if (pro.userId) {
     const error = await revokeAccess(pro.userId, me.id);
     if (error) redirect("/admin/profesionales?error=acceso");
   }
-  await prisma.professional.delete({ where: { id } });
+  const history = await prisma.appointment.count({ where: { professionalId: id } });
+  if (history === 0) {
+    await prisma.professional.delete({ where: { id } });
+  } else {
+    await prisma.$transaction([
+      prisma.professional.update({ where: { id }, data: { active: false, deletedAt: new Date(), userId: null } }),
+      // Sin horarios ni servicios no se generan turnos ni avisos a su nombre.
+      prisma.availabilityRule.deleteMany({ where: { professionalId: id } }),
+      prisma.professionalService.deleteMany({ where: { professionalId: id } }),
+      // Quienes lo esperaban pasan a "cualquier profesional", igual que al borrarlo del todo.
+      prisma.waitlistEntry.updateMany({
+        where: { professionalId: id, status: { not: "CLOSED" } },
+        data: { professionalId: null },
+      }),
+    ]);
+  }
   revalidatePath("/", "layout");
   redirect("/admin/profesionales?ok=eliminado");
 }

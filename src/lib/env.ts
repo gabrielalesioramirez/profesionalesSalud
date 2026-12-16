@@ -1,0 +1,63 @@
+import { z } from "zod";
+
+/**
+ * Variables de entorno validadas. Es el único lugar que lee `process.env`
+ * (Prisma y Auth.js leen las suyas por su cuenta: acá se controla que estén).
+ * `src/instrumentation.ts` lo carga al arrancar el servidor: si falta algo
+ * obligatorio, el sitio no arranca.
+ */
+
+const optional = z.string().optional();
+const url = z.url({ protocol: /^https?$/, error: "tiene que ser una URL completa, por ejemplo https://tudominio.com" });
+
+function buildSchema(production: boolean) {
+  return z.object({
+    NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+    DATABASE_URL: z
+      .string({ error: "falta la cadena de conexión a Postgres" })
+      .regex(/^postgres(ql)?:\/\//, "tiene que empezar con postgresql:// (SQLite ya no se usa)"),
+    AUTH_SECRET: z
+      .string({ error: "falta. Generalo con: npx auth secret" })
+      .min(32, "es muy corto (mínimo 32 caracteres). Generalo con: npx auth secret"),
+    // Va en los enlaces de los emails: en producción no puede quedar en localhost por descuido.
+    APP_URL: production
+      ? z.string({ error: "falta la URL pública del sitio" }).pipe(url)
+      : url.default("http://localhost:3000"),
+
+    AUTH_GOOGLE_ID: optional,
+    AUTH_GOOGLE_SECRET: optional,
+    TURNSTILE_SITE_KEY: optional,
+    TURNSTILE_SECRET_KEY: optional,
+
+    SMTP_HOST: optional,
+    SMTP_PORT: z.coerce.number({ error: "tiene que ser un número" }).int().positive().default(587),
+    SMTP_USER: optional,
+    SMTP_PASS: optional,
+    EMAIL_FROM: optional,
+
+    WHATSAPP_TOKEN: optional,
+    WHATSAPP_PHONE_NUMBER_ID: optional,
+    WHATSAPP_TEMPLATE: optional,
+    WHATSAPP_TEMPLATE_LANG: z.string().default("es_AR"),
+    WHATSAPP_API_VERSION: z.string().default("v26.0"),
+  });
+}
+
+export type Env = z.infer<ReturnType<typeof buildSchema>>;
+
+/** Valida y devuelve el entorno. El error nombra las variables, nunca sus valores. */
+export function parseEnv(source: Record<string, string | undefined>): Env {
+  // En .env.example las opcionales van como "": vacía es lo mismo que ausente.
+  const filled = Object.fromEntries(Object.entries(source).filter(([, v]) => v?.trim()));
+  const result = buildSchema(filled.NODE_ENV === "production").safeParse(filled);
+  if (result.success) return result.data;
+  const lines = result.error.issues.map((i) => `  - ${i.path.join(".")}: ${i.message}`);
+  throw new Error(`Configuración inválida. Revisá el archivo .env (guía en .env.example):\n${lines.join("\n")}`);
+}
+
+// `next build` carga los módulos sin necesitar los secretos (por ejemplo, en una imagen
+// de Docker): ahí se completan con valores de relleno y la validación real corre al arrancar.
+const building = process.env.NEXT_PHASE === "phase-production-build";
+const placeholders = { DATABASE_URL: "postgresql://build", AUTH_SECRET: "x".repeat(32), APP_URL: "http://localhost:3000" };
+
+export const env = parseEnv(building ? { ...process.env, ...placeholders } : process.env);

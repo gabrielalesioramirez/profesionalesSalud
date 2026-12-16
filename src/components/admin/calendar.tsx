@@ -16,7 +16,7 @@ export type CalendarGroup = {
   endMin: number;
   serviceName: string;
   capacity: number;
-  items: { id: string; patientName: string; status: string }[];
+  items: { id: string; patientName: string; status: AppointmentStatus }[];
 };
 
 export type Interval = { start: number; end: number; label?: string };
@@ -137,7 +137,7 @@ export function CalendarColumn({
                 key={it.id}
                 href={`/admin/turnos/${it.id}`}
                 className="block truncate text-ink/80 hover:underline"
-                title={`${it.patientName} · ${STATUS_LABEL[it.status as AppointmentStatus] ?? it.status}`}
+                title={`${it.patientName} · ${STATUS_LABEL[it.status]}`}
               >
                 {it.patientName}
                 {it.status === "PENDING" && <span className="text-accent"> · pendiente</span>}

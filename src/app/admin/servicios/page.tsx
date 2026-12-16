@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { requireAdmin } from "@/lib/session";
-import { MODALITY_LABEL, groupFormatLabel, type Modality } from "@/lib/constants";
+import { MODALITY_LABEL, groupFormatLabel } from "@/lib/constants";
 import { formatDuration, formatPrice } from "@/lib/format";
 import { deleteService, toggleService } from "@/actions/admin/services";
 import { Notice, PageHeader } from "@/components/admin/page-header";
@@ -56,7 +56,7 @@ export default async function ServicesAdminPage({ searchParams }: { searchParams
                 </td>
                 <td className="px-3 py-3.5">{formatDuration(s.durationMin)}</td>
                 <td className="px-3 py-3.5">{groupFormatLabel(s.capacity)}</td>
-                <td className="px-3 py-3.5">{MODALITY_LABEL[s.modality as Modality]}</td>
+                <td className="px-3 py-3.5">{MODALITY_LABEL[s.modality]}</td>
                 <td className="px-3 py-3.5">{formatPrice(s.price) ?? "—"}</td>
                 <td className="px-3 py-3.5">
                   <Badge tone={s.active ? "primary" : "muted"}>{s.active ? "Activo" : "Inactivo"}</Badge>

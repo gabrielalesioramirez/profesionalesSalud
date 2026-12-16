@@ -1,0 +1,22 @@
+# Postgres para desarrollo y tests: docker compose up -d --wait
+# Usuario y contraseña son de ejemplo y el puerto solo se abre en esta máquina. No usar en producción.
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: consultorio
+      POSTGRES_PASSWORD: consultorio
+      POSTGRES_DB: consultorio
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U consultorio -d consultorio"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  db-data:

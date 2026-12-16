@@ -1,8 +1,9 @@
 import "server-only";
+import { env } from "@/lib/env";
 
 /** Turnstile se activa solo si están las dos claves. */
 export const captchaSiteKey =
-  process.env.TURNSTILE_SITE_KEY && process.env.TURNSTILE_SECRET_KEY ? process.env.TURNSTILE_SITE_KEY : null;
+  env.TURNSTILE_SITE_KEY && env.TURNSTILE_SECRET_KEY ? env.TURNSTILE_SITE_KEY : null;
 
 export const CAPTCHA_ERROR = "No pudimos verificar que no seas un robot. Probá de nuevo.";
 
@@ -14,7 +15,7 @@ export async function verifyCaptcha(formData: FormData, ip: string) {
   try {
     const res = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
       method: "POST",
-      body: new URLSearchParams({ secret: process.env.TURNSTILE_SECRET_KEY!, response: token, remoteip: ip }),
+      body: new URLSearchParams({ secret: env.TURNSTILE_SECRET_KEY!, response: token, remoteip: ip }),
     });
     const data = (await res.json()) as { success?: boolean };
     return data.success === true;

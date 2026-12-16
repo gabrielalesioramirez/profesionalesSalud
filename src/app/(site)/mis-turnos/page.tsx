@@ -4,7 +4,7 @@ import { prisma } from "@/lib/db";
 import { requirePatient } from "@/lib/session";
 import { canPatientChange } from "@/lib/booking";
 import { appointmentEvent, googleCalendarUrl } from "@/lib/ics";
-import { MODALITY_LABEL, type Modality } from "@/lib/constants";
+import { MODALITY_LABEL } from "@/lib/constants";
 import { formatDuration } from "@/lib/format";
 import { formatDateTime } from "@/lib/time";
 import { cancelOwnAppointment } from "@/actions/booking";
@@ -106,7 +106,7 @@ export default async function MyAppointmentsPage({ searchParams }: { searchParam
                       <p className="first-letter:uppercase">{formatDateTime(a.start)}</p>
                       <p className="text-sm text-muted">
                         {a.professional.name} · {formatDuration(a.service.durationMin)} ·{" "}
-                        {MODALITY_LABEL[a.modality as Modality]}
+                        {MODALITY_LABEL[a.modality]}
                         {a.coverage ? ` · ${a.coverage}` : ""}
                       </p>
                     </div>

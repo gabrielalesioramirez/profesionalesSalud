@@ -4,7 +4,7 @@ import { prisma } from "@/lib/db";
 import { requireAdmin } from "@/lib/session";
 import { getClinicSettings } from "@/lib/settings";
 import { peakOccupancy } from "@/lib/availability";
-import { ACTIVE_STATUSES, APPOINTMENT_STATUSES, STATUS_LABEL, MODALITY_LABEL, type Modality } from "@/lib/constants";
+import { ACTIVE_STATUSES, APPOINTMENT_STATUSES, STATUS_LABEL, MODALITY_LABEL } from "@/lib/constants";
 import {
   addDays,
   dateKeyToDate,
@@ -76,6 +76,8 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
   const status = APPOINTMENT_STATUSES.find((s) => s === sp.estado);
 
   const professionals = await prisma.professional.findMany({
+    // Los eliminados solo aparecen en las fechas en que atendieron.
+    where: { OR: [{ deletedAt: null }, { appointments: { some: { start: { gte: rangeStart, lt: rangeEnd } } } }] },
     orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
     include: {
       availability: true,
@@ -126,7 +128,7 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
   };
   const step = view === "semana" ? 7 : 1;
   const now = new Date();
-  const active = appointments.filter((a) => (ACTIVE_STATUSES as string[]).includes(a.status));
+  const active = appointments.filter((a) => ACTIVE_STATUSES.includes(a.status));
   const pending = appointments.filter((a) => a.status === "PENDING").length;
   const limit = settings.maxConcurrentPatients;
 
@@ -385,7 +387,7 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
                   </div>
                   <p className="flex items-center gap-1.5 text-sm text-muted">
                     <span className="size-2 rounded-full" style={{ background: colorOf.get(a.professionalId) }} aria-hidden />
-                    {a.professional.name} · {a.service.name} · {MODALITY_LABEL[a.modality as Modality]}
+                    {a.professional.name} · {a.service.name} · {MODALITY_LABEL[a.modality]}
                   </p>
                   <p className="text-sm text-muted">
                     {a.patient.phone && (

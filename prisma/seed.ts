@@ -3,7 +3,7 @@
  * psicología y terapias corporales. Ejecutar con `npm run db:seed`
  * (o `npm run db:reset` para borrar todo y volver a sembrar).
  */
-import { PrismaClient } from "@prisma/client";
+import { PrismaClient, type AppointmentModality, type AppointmentStatus } from "@prisma/client";
 import { hashPassword } from "../src/lib/password";
 import { addDays, addMinutes, todayKey, weekdayOf, zonedDate } from "../src/lib/time";
 
@@ -236,8 +236,8 @@ async function main() {
     service: string;
     date: string;
     time: string;
-    status?: string;
-    modality?: string;
+    status?: AppointmentStatus;
+    modality?: AppointmentModality;
     coverage?: string;
   }) => {
     const svc = services[o.service]!;
@@ -302,7 +302,7 @@ async function main() {
     { id: "1600334089648-b0d9d3028eb2", caption: "Sala de masoterapia", category: "SPACE" },
     { id: "1519824145371-296894a0daa9", caption: "Terapia manual en kinesiología", category: "TEAM" },
     { id: "1544161515-4ab6ce6db874", caption: "Drenaje linfático manual", category: "TEAM" },
-  ];
+  ] as const;
   for (const [i, g] of gallery.entries()) {
     await prisma.galleryImage.create({ data: { url: img(g.id), caption: g.caption, category: g.category, sortOrder: i } });
   }

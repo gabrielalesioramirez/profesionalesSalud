@@ -1,10 +1,11 @@
 import { setAppointmentStatus } from "@/actions/admin/appointments";
 import { buttonClass } from "@/components/ui/button";
 import { ConfirmSubmit } from "@/components/ui/confirm-submit";
+import type { AppointmentStatus } from "@/lib/constants";
 
 /** Botones de cambio de estado según el estado actual del turno. */
-export function StatusActions({ id, status, isPast }: { id: string; status: string; isPast: boolean }) {
-  const actions: { status: string; label: string; tone: "primary" | "secondary" | "danger" }[] = [];
+export function StatusActions({ id, status, isPast }: { id: string; status: AppointmentStatus; isPast: boolean }) {
+  const actions: { status: AppointmentStatus; label: string; tone: "primary" | "secondary" | "danger" }[] = [];
   if (status === "PENDING") actions.push({ status: "CONFIRMED", label: "Confirmar", tone: "primary" });
   if (["PENDING", "CONFIRMED"].includes(status)) {
     if (isPast) {

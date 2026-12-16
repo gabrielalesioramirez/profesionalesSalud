@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { requireAdmin } from "@/lib/session";
 import { getSlotsForDay } from "@/lib/availability";
-import { MODALITY_LABEL, type Modality } from "@/lib/constants";
+import { MODALITY_LABEL } from "@/lib/constants";
 import { formatDuration, whatsappTo } from "@/lib/format";
 import { formatDateTime, isDateKey, toDateKey, todayKey } from "@/lib/time";
 import { PageHeader } from "@/components/admin/page-header";
@@ -56,7 +56,7 @@ export default async function AppointmentDetailPage({
             </div>
             <dl className="grid gap-4 text-[15px] sm:grid-cols-2">
               <Item label="Servicio" value={`${a.service.name} (${formatDuration(a.service.durationMin)})`} />
-              <Item label="Modalidad" value={MODALITY_LABEL[a.modality as Modality]} />
+              <Item label="Modalidad" value={MODALITY_LABEL[a.modality]} />
               <Item label="Cobertura informada" value={a.coverage ?? "Particular"} />
               <Item label="Reservado el" value={formatDateTime(a.createdAt)} />
               {a.notes && <Item label="Comentarios" value={a.notes} wide />}

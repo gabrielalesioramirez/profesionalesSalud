@@ -1,4 +1,5 @@
 import "server-only";
+import type { Role } from "@prisma/client";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/db";
@@ -25,7 +26,7 @@ export const revokeSessions = { sessionVersion: { increment: 1 } } as const;
 
 export type CurrentUser = NonNullable<Awaited<ReturnType<typeof getCurrentUser>>>;
 
-export function isAdmin(role: string | undefined | null) {
+export function isAdmin(role: Role | undefined | null) {
   return role === "ADMIN";
 }
 

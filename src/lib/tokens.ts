@@ -1,9 +1,7 @@
 import "server-only";
 import { createHash, randomBytes } from "node:crypto";
+import type { TokenPurpose } from "@prisma/client";
 import { prisma } from "@/lib/db";
-
-export const TOKEN_PURPOSES = ["VERIFY_EMAIL", "RESET_PASSWORD"] as const;
-export type TokenPurpose = (typeof TOKEN_PURPOSES)[number];
 
 export const TOKEN_TTL_MS: Record<TokenPurpose, number> = {
   VERIFY_EMAIL: 24 * 60 * 60 * 1000,

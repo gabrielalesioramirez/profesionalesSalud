@@ -17,8 +17,8 @@ export default async function SchedulePage({ params }: { params: Promise<{ id: s
   const { id } = await params;
 
   const today = todayKey();
-  const pro = await prisma.professional.findUnique({
-    where: { id },
+  const pro = await prisma.professional.findFirst({
+    where: { id, deletedAt: null },
     include: {
       availability: { orderBy: [{ weekday: "asc" }, { startTime: "asc" }] },
       timeOff: { where: { end: { gte: zonedDate(today, "00:00") } }, orderBy: { start: "asc" } },

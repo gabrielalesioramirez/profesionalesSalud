@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { requireAdmin } from "@/lib/session";
-import { WAITLIST_STATUS_LABEL, type WaitlistStatus } from "@/lib/constants";
+import { WAITLIST_STATUS_LABEL } from "@/lib/constants";
 import { emailEnabled, whatsappEnabled } from "@/lib/messaging";
 import { dateKeyToDate, formatShortDate, formatDateTime } from "@/lib/time";
 import { whatsappTo } from "@/lib/format";
@@ -135,7 +135,7 @@ export default async function WaitlistPage({ searchParams }: { searchParams: Pro
                   <div className="flex flex-wrap items-center gap-2">
                     <p className="font-medium">{e.name}</p>
                     <Badge tone={e.status === "OPEN" ? "accent" : e.status === "NOTIFIED" ? "primary" : "neutral"}>
-                      {WAITLIST_STATUS_LABEL[e.status as WaitlistStatus]}
+                      {WAITLIST_STATUS_LABEL[e.status]}
                     </Badge>
                     {e.offers.some((o) => o.bookedAppointmentId) && <Badge tone="primary">Reservó desde un aviso</Badge>}
                   </div>

@@ -13,8 +13,8 @@ export default async function ProfessionalEditPage({ params }: { params: Promise
   const [professional, services] = await Promise.all([
     isNew
       ? null
-      : prisma.professional.findUnique({
-          where: { id },
+      : prisma.professional.findFirst({
+          where: { id, deletedAt: null },
           include: { services: { select: { serviceId: true } }, user: { select: { email: true } } },
         }),
     prisma.service.findMany({ orderBy: [{ category: "asc" }, { sortOrder: "asc" }] }),

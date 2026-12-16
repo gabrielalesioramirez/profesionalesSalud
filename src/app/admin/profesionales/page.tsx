@@ -19,12 +19,12 @@ export default async function ProfessionalsAdminPage({ searchParams }: { searchP
     orderBy: { name: "asc" },
   });
   const pros = await prisma.professional.findMany({
+    where: { deletedAt: null },
     orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
     include: {
       services: { include: { service: { select: { name: true } } } },
       availability: { select: { weekday: true } },
       user: { select: { email: true } },
-      _count: { select: { appointments: true } },
     },
   });
 
@@ -41,7 +41,7 @@ export default async function ProfessionalsAdminPage({ searchParams }: { searchP
         messages={{
           guardado: "Profesional guardado.",
           eliminado: "Profesional eliminado.",
-          "con-turnos": "No se puede eliminar: tiene turnos registrados. Desactivalo para ocultarlo.",
+          "con-turnos": "No se puede eliminar: tiene turnos próximos. Cancelalos o reprogramalos primero.",
           acceso: "No se pudo quitar el acceso: debe quedar al menos una cuenta admin y no podés quitarte el tuyo.",
         }}
       />
@@ -78,7 +78,7 @@ export default async function ProfessionalsAdminPage({ searchParams }: { searchP
                 </form>
                 <form action={deleteProfessional}>
                   <input type="hidden" name="id" value={p.id} />
-                  <ConfirmSubmit message={`¿Eliminar a ${p.name}?`} variant="danger" size="sm" disabled={p._count.appointments > 0}>
+                  <ConfirmSubmit message={`¿Eliminar a ${p.name}? Se borran sus horarios y su acceso al panel. Los turnos ya atendidos se conservan en el historial.`} variant="danger" size="sm">
                     Eliminar
                   </ConfirmSubmit>
                 </form>
