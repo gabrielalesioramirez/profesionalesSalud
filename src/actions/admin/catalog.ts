@@ -10,7 +10,7 @@ import { saveUpload } from "@/lib/uploads";
 import { offerNextSlotToEntry } from "@/lib/waitlist";
 import { GALLERY_CATEGORIES, INSURANCE_KINDS, WAITLIST_STATUSES } from "@/lib/constants";
 import type { FormState } from "@/actions/auth";
-import { checkbox, zodState } from "./_shared";
+import { checkbox, discardUpload, zodState } from "./_shared";
 
 // ── Coberturas ─────────────────────────────────────────────────────
 const insuranceSchema = z.object({
@@ -61,6 +61,7 @@ export async function addGalleryImage(_: FormState, formData: FormData): Promise
   } catch (e) {
     return { ok: false, message: (e as Error).message };
   }
+  discardUpload(url); // corre al final: si la fila no llegó a guardarse, el archivo no queda suelto
   if (!url) return { ok: false, message: "Subí un archivo o pegá la URL de una imagen." };
   await prisma.galleryImage.create({
     data: { url, caption: parsed.data.caption, category: parsed.data.category, sortOrder: parsed.data.sortOrder },
@@ -79,8 +80,8 @@ export async function updateGalleryImage(formData: FormData) {
 
 export async function deleteGalleryImage(formData: FormData) {
   const me = await requireAdmin();
-  await prisma.$transaction(async (tx) => {
-    const { id, caption } = await tx.galleryImage.delete({ where: { id: textField(formData, "id") } });
+  const url = await prisma.$transaction(async (tx) => {
+    const { id, caption, url } = await tx.galleryImage.delete({ where: { id: textField(formData, "id") } });
     await audit(tx, {
       actorId: me.id,
       action: "DELETED",
@@ -88,7 +89,9 @@ export async function deleteGalleryImage(formData: FormData) {
       entityId: id,
       data: { name: caption },
     });
+    return url;
   });
+  discardUpload(url);
   revalidatePath("/", "layout");
 }
 

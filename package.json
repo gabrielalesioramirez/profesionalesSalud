@@ -15,6 +15,7 @@
     "db:reset": "prisma migrate reset",
     "postdb:reset": "prisma db seed",
     "db:studio": "prisma studio",
+    "uploads:huerfanos": "tsx --conditions=react-server --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/uploads-huerfanos.ts",
     "postinstall": "prisma generate",
     "lint": "eslint .",
     "test": "vitest run",

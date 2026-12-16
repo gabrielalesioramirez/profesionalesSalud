@@ -12,7 +12,7 @@ import { requireAdmin, revokeSessions } from "@/lib/session";
 import { ACTIVE_WAITLIST } from "@/lib/waitlist";
 import { saveUpload } from "@/lib/uploads";
 import type { FormState } from "@/actions/auth";
-import { checkbox, zodState } from "./_shared";
+import { checkbox, discardUpload, zodState } from "./_shared";
 
 const schema = z.object({
   id: z.string().optional(),
@@ -124,10 +124,11 @@ export async function saveProfessional(_: FormState, formData: FormData): Promis
   } catch (e) {
     return { ok: false, message: (e as Error).message };
   }
+  discardUpload(uploaded); // corre al final: si algo falla y no se guarda, el archivo no queda suelto
   const finalPhoto = uploaded ?? (photoUrl || null);
 
   const previous = id
-    ? await prisma.professional.findFirst({ where: { id, deletedAt: null }, select: { userId: true } })
+    ? await prisma.professional.findFirst({ where: { id, deletedAt: null }, select: { userId: true, photoUrl: true } })
     : null;
   if (id && !previous) return { ok: false, message: "Ese profesional ya no existe." };
 
@@ -212,6 +213,7 @@ export async function saveProfessional(_: FormState, formData: FormData): Promis
   } else {
     await prisma.professional.create({ data: { ...payload, services } });
   }
+  discardUpload(previous?.photoUrl);
   revalidatePath("/", "layout");
   redirect("/admin/profesionales?ok=guardado");
 }
@@ -252,7 +254,10 @@ export async function deleteProfessional(formData: FormData) {
     await prisma.$transaction([prisma.professional.delete({ where: { id } }), log]);
   } else {
     await prisma.$transaction([
-      prisma.professional.update({ where: { id }, data: { active: false, deletedAt: new Date(), userId: null } }),
+      prisma.professional.update({
+        where: { id },
+        data: { active: false, deletedAt: new Date(), userId: null, photoUrl: null },
+      }),
       // Sin horarios ni servicios no se generan turnos ni avisos a su nombre.
       prisma.availabilityRule.deleteMany({ where: { professionalId: id } }),
       prisma.professionalService.deleteMany({ where: { professionalId: id } }),
@@ -264,6 +269,7 @@ export async function deleteProfessional(formData: FormData) {
       log,
     ]);
   }
+  discardUpload(pro.photoUrl);
   revalidatePath("/", "layout");
   redirect("/admin/profesionales?ok=eliminado");
 }

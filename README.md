@@ -31,7 +31,7 @@ src/
     notifications.ts      ← emails de turnos y recordatorios 24 h antes
     messaging.ts          ← canales de envío: SMTP y WhatsApp Cloud API
     email-template.ts     ← diseño común de los emails (colores de clinicConfig)
-    uploads.ts            ← subida de imágenes (S3/R2 o /public/uploads)
+    uploads.ts            ← subida y borrado de imágenes (S3/R2 o /public/uploads)
     log.ts                ← logError: consola y, si está configurado, Sentry
     audit.ts              ← registro de auditoría
     consent.ts            ← consentimiento: versión vigente y cómo se registra
@@ -56,6 +56,7 @@ prisma/
   migrations/             ← migraciones SQL (se suben al repositorio)
   seed.ts                 ← consultorio de ejemplo
 prisma.config.ts          ← configuración de Prisma: conexión, migraciones y seed
+scripts/                  ← tareas de mantenimiento (fotos sin usar)
 tests/                    ← tests de Vitest
 e2e/                      ← pruebas de punta a punta con Playwright
 .github/workflows/ci.yml  ← CI: chequeos, tests, build y Playwright
@@ -338,12 +339,22 @@ Sin las variables `S3_*`, las fotos se guardan en `public/uploads`: el hosting n
 | Variable | Descripción |
 |---|---|
 | `S3_BUCKET` | Nombre del bucket |
-| `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` | Clave con permiso para escribir solo en ese bucket |
+| `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` | Clave limitada a ese bucket, con permiso para subir, borrar y listar objetos (en AWS: `s3:PutObject`, `s3:DeleteObject` y `s3:ListBucket`) |
 | `S3_PUBLIC_URL` | Dominio público desde donde se ven las fotos. **Tiene que estar también al compilar** |
 | `S3_ENDPOINT` | R2: `https://<cuenta>.r2.cloudflarestorage.com`. AWS S3: vacía |
 | `S3_REGION` | R2: `auto` (valor por defecto). AWS S3: la región del bucket |
 
-El bucket tiene que permitir la lectura pública de `uploads/`. Las fotos que ya estaban en `public/uploads` no se migran solas. Al eliminar una imagen del panel, el archivo queda guardado.
+El bucket tiene que permitir la lectura pública de `uploads/`. Las fotos que ya estaban en `public/uploads` no se migran solas.
+
+Al eliminar una imagen de la galería, cambiar o quitar la foto de un profesional, o eliminarlo, también se borra el archivo, después de responder. No se borra si otra fila usa la misma foto, y las URLs externas no se tocan. Si el borrado falla, queda registrado en los errores.
+
+Para encontrar los archivos que ninguna fila usa:
+
+```powershell
+npm run uploads:huerfanos
+```
+
+Solo los lista. Para eliminarlos, agregá `-- --borrar`: **no se puede deshacer**. Antes, mirá que la base y el bucket que muestra sean los correctos: con otra base, todas las fotos parecerían sin usar. Revisa el disco y, si está configurado, el bucket. Omite lo subido en la última hora.
 
 El formato se verifica por el contenido del archivo (JPG, PNG, WebP o AVIF), no por lo que declara el navegador.
 
