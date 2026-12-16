@@ -1,9 +1,10 @@
 import { expect, test } from "@playwright/test";
-import { PrismaClient } from "@prisma/client";
+import { PrismaPg } from "@prisma/adapter-pg";
+import { PrismaClient } from "../src/generated/prisma/client";
 import { addDays, todayKey, zonedDate } from "../src/lib/time";
 import { E2E_DATABASE_URL } from "../playwright.config";
 
-const prisma = new PrismaClient({ datasourceUrl: E2E_DATABASE_URL });
+const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: E2E_DATABASE_URL }) });
 test.afterAll(() => prisma.$disconnect());
 
 /** Turno pendiente propio: los del seed cambian según el día en que se corre. */

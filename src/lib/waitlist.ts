@@ -1,6 +1,6 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
-import { Prisma, type OfferTrigger, type WaitlistStatus } from "@prisma/client";
+import { Prisma, type OfferTrigger, type WaitlistStatus } from "@/generated/prisma/client";
 import { clinicConfig } from "@/config/clinic";
 import { prisma } from "@/lib/db";
 import { getSlotsByDay, getSlotsForDay } from "@/lib/availability";

@@ -1,4 +1,4 @@
-import type { Service } from "@prisma/client";
+import type { Service } from "@/generated/prisma/client";
 import Link from "next/link";
 import { clinicConfig } from "@/config/clinic";
 import { prisma } from "@/lib/db";

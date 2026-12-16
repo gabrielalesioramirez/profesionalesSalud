@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import type { Service } from "@prisma/client";
+import type { Service } from "@/generated/prisma/client";
 import { saveService } from "@/actions/admin/services";
 import { MODALITIES, MODALITY_LABEL } from "@/lib/constants";
 import { Checkbox, Field, FormMessage, Input, Select, Textarea } from "@/components/ui/field";

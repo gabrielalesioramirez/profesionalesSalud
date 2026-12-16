@@ -1,4 +1,4 @@
-import type { AppointmentStatus, Prisma } from "@prisma/client";
+import type { AppointmentStatus, Prisma } from "@/generated/prisma/client";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { clinicConfig } from "@/config/clinic";
 import { prisma } from "@/lib/db";

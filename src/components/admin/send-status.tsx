@@ -1,4 +1,4 @@
-import type { OfferSendStatus } from "@prisma/client";
+import type { OfferSendStatus } from "@/generated/prisma/client";
 
 const label: Record<OfferSendStatus, { text: string; cls: string }> = {
   SENT: { text: "enviado", cls: "text-primary-hover" },

@@ -1,5 +1,5 @@
 import "server-only";
-import type { AppointmentStatus, Prisma } from "@prisma/client";
+import type { AppointmentStatus, Prisma } from "@/generated/prisma/client";
 import { clinicConfig } from "@/config/clinic";
 import { prisma } from "@/lib/db";
 import { composeEmail, firstName } from "@/lib/email-template";

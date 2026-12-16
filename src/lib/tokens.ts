@@ -1,6 +1,6 @@
 import "server-only";
 import { createHash, randomBytes } from "node:crypto";
-import type { TokenPurpose } from "@prisma/client";
+import type { TokenPurpose } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db";
 
 export const TOKEN_TTL_MS: Record<TokenPurpose, number> = {

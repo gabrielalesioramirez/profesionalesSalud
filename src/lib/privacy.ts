@@ -1,5 +1,5 @@
 import "server-only";
-import type { Prisma, User } from "@prisma/client";
+import type { Prisma, User } from "@/generated/prisma/client";
 import { audit } from "@/lib/audit";
 import { prisma } from "@/lib/db";
 

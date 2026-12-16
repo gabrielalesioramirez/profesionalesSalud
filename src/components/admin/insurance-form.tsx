@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import type { Insurance } from "@prisma/client";
+import type { Insurance } from "@/generated/prisma/client";
 import { saveInsurance } from "@/actions/admin/catalog";
 import { INSURANCE_KINDS, INSURANCE_KIND_LABEL } from "@/lib/constants";
 import { Checkbox, Field, FormMessage, Input, Select, Textarea } from "@/components/ui/field";

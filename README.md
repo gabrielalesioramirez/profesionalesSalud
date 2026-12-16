@@ -8,7 +8,7 @@ Molde reutilizable para consultorios de kinesiología, psicología, estética y 
 |---|---|---|
 | Framework | **Next.js 16** (App Router, Server Actions) + React 19 | Un solo proyecto para el sitio, la API y el panel; se despliega fácil (Vercel, Railway, VPS) |
 | Lenguaje | **TypeScript** estricto + **zod** | Tipado de punta a punta y validación en el servidor |
-| Base de datos | **Prisma 6** + **PostgreSQL 16**, con migraciones | El mismo motor en desarrollo (Docker) y en producción |
+| Base de datos | **Prisma 7** + **PostgreSQL 16**, con migraciones | El mismo motor en desarrollo (Docker) y en producción |
 | Auth | **Auth.js v5** (Google OAuth + email/contraseña, sesión JWT) | Dos roles: `PATIENT` y `ADMIN`; verificación de email y recuperación de contraseña |
 | Estilos | **Tailwind CSS 4** con paleta en variables CSS | Se cambia la marca desde un solo archivo |
 | Emails y WhatsApp | **nodemailer** (cualquier SMTP) y WhatsApp Cloud API | Confirmaciones, recordatorios y lista de espera, sin atarse a un proveedor |
@@ -43,6 +43,7 @@ src/
     rate-limit.ts         ← límites de intentos (contadores en la base)
     captcha.ts            ← validación de Cloudflare Turnstile
   instrumentation.ts      ← valida el entorno al arrancar el servidor e inicia Sentry
+  generated/prisma/       ← cliente de Prisma: se genera al instalar, no se edita ni se sube
   actions/                ← Server Actions (reserva, perfil, auth, ABM del panel)
   app/
     (site)/               ← sitio público: /, /reservar, /ingresar, /registro, /mis-turnos, /mi-cuenta,
@@ -54,6 +55,7 @@ prisma/
   schema.prisma           ← esquema de datos
   migrations/             ← migraciones SQL (se suben al repositorio)
   seed.ts                 ← consultorio de ejemplo
+prisma.config.ts          ← configuración de Prisma: conexión, migraciones y seed
 tests/                    ← tests de Vitest
 e2e/                      ← pruebas de punta a punta con Playwright
 .github/workflows/ci.yml  ← CI: chequeos, tests, build y Playwright
@@ -246,7 +248,7 @@ npm run dev
 
 Abrí http://localhost:3000.
 
-> Con npm 11 puede aparecer un aviso de *install scripts*. Este proyecto ya incluye la autorización para `prisma`, `@prisma/client`, `@prisma/engines` y `esbuild` en `package.json`.
+> Con npm 11 puede aparecer un aviso de *install scripts*. Este proyecto ya incluye la autorización para `prisma`, `@prisma/engines` y `esbuild` en `package.json`.
 
 ### Usuarios de prueba (seed)
 
@@ -261,7 +263,7 @@ Todas tienen el email verificado. `npm run db:reset` borra todo y vuelve a carga
 
 ### Cambiar el esquema
 
-Editá `prisma/schema.prisma` y ejecutá `npm run db:migrate -- --name descripcion_del_cambio`: genera la migración en `prisma/migrations/` y la aplica en tu base. Subila al repositorio junto con el cambio. No edites una migración que ya se aplicó en producción.
+Editá `prisma/schema.prisma` y ejecutá `npm run db:migrate -- --name descripcion_del_cambio`: genera la migración en `prisma/migrations/`, la aplica en tu base y actualiza el cliente. Frená antes `npm run dev` y volvé a iniciarlo al terminar. Subila al repositorio junto con el cambio. No edites una migración que ya se aplicó en producción.
 
 | Script | Qué hace |
 |---|---|
@@ -300,13 +302,18 @@ Para usar el Edge o el Chrome ya instalado en vez de descargar Chromium, definí
 
 Dependabot (`.github/dependabot.yml`) propone actualizaciones una vez por semana: las menores y de parche juntas, y las mayores de a una.
 
+`package.json` fuerza dos versiones con `overrides`, porque los paquetes que las usan todavía piden otras con vulnerabilidades. Sacalos cuando se actualicen:
+
+- **`nodemailer`** en `next-auth` y `@auth/core`: admiten hasta la 8, solo para el login por email, que este sitio no usa.
+- **`effect`** en `@prisma/config`: Prisma 7.10 pide la 3.20, vulnerable hasta la 3.22.0. Solo la usan los comandos de Prisma.
+
 ## Variables de entorno
 
 Se validan al arrancar (`src/lib/env.ts`): si falta una obligatoria o tiene un formato inválido, el servidor no arranca y el error dice cuál es. Una variable vacía cuenta como ausente.
 
 | Variable | Descripción |
 |---|---|
-| `DATABASE_URL` | URL de Postgres (obligatoria). En local, la de `docker-compose.yml`, con `127.0.0.1`: en Windows, `localhost` demora cada conexión unos 2 s y puede hacer fallar reservas simultáneas |
+| `DATABASE_URL` | URL de Postgres (obligatoria). En local, la de `docker-compose.yml`, con `127.0.0.1`: en Windows, `localhost` demora cada conexión unos 2 s y puede hacer fallar reservas simultáneas. Para la conexión de una base remota, ver *Conexión a Postgres* |
 | `AUTH_SECRET` | Secreto para firmar las sesiones (obligatorio, mínimo 32 caracteres) |
 | `AUTH_TRUST_HOST` | `true` detrás de un proxy o en local |
 | `AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET` | Credenciales de Google OAuth. Si están vacías, el botón de Google no aparece |
@@ -315,6 +322,14 @@ Se validan al arrancar (`src/lib/env.ts`): si falta una obligatoria o tiene un f
 | `AUDIT_RETENTION_DAYS` | Días que se conserva la auditoría (por defecto 730; `0` = siempre) |
 | `S3_*` | Fotos en S3 o R2 (opcional, ver *Fotos*) |
 | `SENTRY_DSN` | Errores en Sentry (opcional, ver *Monitoreo*) |
+
+### Conexión a Postgres
+
+Prisma 7 se conecta con el driver `pg` (`src/lib/db.ts`), que lee la URL distinto que Prisma 6:
+
+- **Certificado**: con `sslmode=require` ahora se verifica el certificado del servidor. Si el proveedor usa uno propio, descargá su certificado raíz y agregá `sslrootcert=/ruta/al/certificado.crt` a la URL. Como último recurso, `uselibpqcompat=true&sslmode=require` cifra sin verificar.
+- **Cantidad de conexiones**: 10 por instancia. `connection_limit` y `pool_timeout` en la URL ya no tienen efecto: se cambia con `max` en `src/lib/db.ts`. En Vercel, usá la URL con *pooling* del proveedor.
+- **Tiempo de espera**: si la base no responde en 5 segundos, el pedido falla.
 
 ### Fotos (disco, S3 o Cloudflare R2)
 

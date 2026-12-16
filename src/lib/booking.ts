@@ -1,6 +1,6 @@
 import "server-only";
 import { setTimeout as sleep } from "node:timers/promises";
-import { Prisma, type AppointmentModality, type AppointmentStatus } from "@prisma/client";
+import { Prisma, type AppointmentModality, type AppointmentStatus } from "@/generated/prisma/client";
 import { clinicConfig } from "@/config/clinic";
 import { audit } from "@/lib/audit";
 import { prisma } from "@/lib/db";

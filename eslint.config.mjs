@@ -4,7 +4,15 @@ import { defineConfig, globalIgnores } from "eslint/config";
 import tseslint from "typescript-eslint";
 
 export default defineConfig([
-  globalIgnores(["node_modules/", ".next/", "out/", "next-env.d.ts", "playwright-report/", "test-results/"]),
+  globalIgnores([
+    "node_modules/",
+    ".next/",
+    "out/",
+    "next-env.d.ts",
+    "src/generated/",
+    "playwright-report/",
+    "test-results/",
+  ]),
   ...nextVitals,
   {
     files: ["**/*.{ts,tsx}"],

@@ -1,4 +1,11 @@
-import type { AppointmentStatus, GalleryCategory, InsuranceKind, Modality, Role, WaitlistStatus } from "@prisma/client";
+import type {
+  AppointmentStatus,
+  GalleryCategory,
+  InsuranceKind,
+  Modality,
+  Role,
+  WaitlistStatus,
+} from "@/generated/prisma/client";
 
 // Los tipos salen de los enums de prisma/schema.prisma. Acá van las listas (para zod y
 // los formularios) y las etiquetas. Solo se importan tipos: este archivo también se usa en el cliente.

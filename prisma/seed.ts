@@ -3,12 +3,13 @@
  * psicología y terapias corporales. Ejecutar con `npm run db:seed`
  * (o `npm run db:reset` para borrar todo y volver a sembrar).
  */
-import { PrismaClient, type AppointmentModality, type AppointmentStatus } from "@prisma/client";
+import { PrismaPg } from "@prisma/adapter-pg";
+import { PrismaClient, type AppointmentModality, type AppointmentStatus } from "../src/generated/prisma/client";
 import { consentData } from "../src/lib/consent";
 import { hashPassword } from "../src/lib/password";
 import { addDays, addMinutes, todayKey, weekdayOf, zonedDate } from "../src/lib/time";
 
-const prisma = new PrismaClient();
+const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }) });
 const img = (id: string, w = 1200) => `https://images.unsplash.com/photo-${id}?auto=format&fit=crop&w=${w}&q=75`;
 
 /** Próximo día (a partir de mañana + offset semanas) con ese día de la semana. */

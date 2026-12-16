@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { AuditLog } from "@prisma/client";
+import type { AuditLog } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db";
 import { requireAdmin } from "@/lib/session";
 import {
