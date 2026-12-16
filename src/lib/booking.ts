@@ -46,6 +46,34 @@ export async function withConflictRetry<T>(run: () => Promise<T>): Promise<T> {
   }
 }
 
+/** Falla si el profesional o el servicio están inactivos, o si ya no lo atiende. */
+async function requireActiveLink(tx: Prisma.TransactionClient, professionalId: string, serviceId: string) {
+  const link = await tx.professionalService.findUnique({
+    where: { professionalId_serviceId: { professionalId, serviceId } },
+    include: { professional: true, service: true },
+  });
+  if (!link || !link.professional.active || !link.service.active) {
+    throw new BookingError("El profesional no atiende este servicio.");
+  }
+  return link;
+}
+
+/** Otro turno activo del paciente que se superpone con [start, end). */
+function findPatientOverlap(
+  tx: Prisma.TransactionClient,
+  o: { patientId: string; start: Date; end: Date; excludeId?: string },
+) {
+  return tx.appointment.findFirst({
+    where: {
+      patientId: o.patientId,
+      status: { in: ACTIVE_STATUSES },
+      start: { lt: o.end },
+      end: { gt: o.start },
+      ...(o.excludeId ? { id: { not: o.excludeId } } : {}),
+    },
+  });
+}
+
 /**
  * Crea un turno revalidando disponibilidad y cupos dentro de una
  * transacción serializable (evita sobreventa si dos personas reservan
@@ -58,14 +86,7 @@ export async function createAppointment(input: CreateInput) {
 function createAppointmentOnce(input: CreateInput) {
   return prisma.$transaction(
     async (tx) => {
-      const link = await tx.professionalService.findUnique({
-        where: { professionalId_serviceId: { professionalId: input.professionalId, serviceId: input.serviceId } },
-        include: { professional: true, service: true },
-      });
-      if (!link || !link.professional.active || !link.service.active) {
-        throw new BookingError("El profesional no atiende este servicio.");
-      }
-      const { service } = link;
+      const { service } = await requireActiveLink(tx, input.professionalId, input.serviceId);
       if (input.modality === "ONLINE" && service.modality === "IN_PERSON") {
         throw new BookingError("Este servicio es solo presencial.");
       }
@@ -86,14 +107,11 @@ function createAppointmentOnce(input: CreateInput) {
       }
 
       const end = addMinutes(slot.start, service.durationMin);
-      const overlapping = await tx.appointment.findFirst({
-        where: {
-          patientId: input.patientId,
-          status: { in: ACTIVE_STATUSES },
-          start: { lt: end },
-          end: { gt: slot.start },
-          ...(input.replaceAppointmentId ? { id: { not: input.replaceAppointmentId } } : {}),
-        },
+      const overlapping = await findPatientOverlap(tx, {
+        patientId: input.patientId,
+        start: slot.start,
+        end,
+        excludeId: input.replaceAppointmentId,
       });
       if (overlapping) throw new BookingError("Ya tenés otro turno en ese horario.");
 
@@ -129,6 +147,67 @@ function createAppointmentOnce(input: CreateInput) {
         });
       }
       return created;
+    },
+    { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+  );
+}
+
+type ReopenInput = { id: string; status: AppointmentStatus; actorId: string };
+
+/**
+ * Saca un turno de CANCELLED, COMPLETED o NO_SHOW. Si todavía no pasó vuelve a ocupar
+ * un lugar, así que se revalida como una reserva nueva, en una transacción serializable.
+ * Si ya pasó, es solo una corrección del registro.
+ * Devuelve null si el turno ya estaba en ese estado.
+ */
+export async function reopenAppointment(input: ReopenInput) {
+  return withConflictRetry(() => reopenAppointmentOnce(input));
+}
+
+function reopenAppointmentOnce({ id, status, actorId }: ReopenInput) {
+  return prisma.$transaction(
+    async (tx) => {
+      const appt = await tx.appointment.findUniqueOrThrow({
+        where: { id },
+        include: { patient: { select: { deletedAt: true } } },
+      });
+      if (appt.status === status) return null;
+
+      let { end } = appt;
+      if (appt.start <= new Date()) {
+        if (appt.status === "CANCELLED") {
+          throw new BookingError("Este turno estaba cancelado y ya pasó: no se puede reabrir.");
+        }
+      } else {
+        if (appt.patient.deletedAt) {
+          throw new BookingError("El paciente eliminó su cuenta: el turno no se puede reabrir.");
+        }
+        await requireActiveLink(tx, appt.professionalId, appt.serviceId);
+        const slots = await getSlotsForDay({
+          professionalId: appt.professionalId,
+          serviceId: appt.serviceId,
+          dateKey: toDateKey(appt.start),
+          excludeAppointmentId: id,
+          ignoreBookingWindow: true,
+          db: tx,
+        });
+        const slot = slots.find((s) => s.start.getTime() === appt.start.getTime());
+        if (!slot) throw new BookingError("Ese horario ya no tiene lugar. Reprogramá el turno a otro horario.");
+        end = slot.end; // la duración del servicio pudo cambiar: se guarda la que se validó
+        if (await findPatientOverlap(tx, { patientId: appt.patientId, start: slot.start, end, excludeId: id })) {
+          throw new BookingError("El paciente ya tiene otro turno en ese horario.");
+        }
+      }
+
+      const updated = await tx.appointment.update({ where: { id }, data: { status, end, cancelledAt: null } });
+      await audit(tx, {
+        actorId,
+        action: "APPOINTMENT_STATUS",
+        entity: "Appointment",
+        entityId: id,
+        data: { from: appt.status, to: status },
+      });
+      return updated;
     },
     { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
   );

@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
+import { addDays, todayKey, zonedDate } from "../src/lib/time";
 import { E2E_DATABASE_URL } from "../playwright.config";
 
 const prisma = new PrismaClient({ datasourceUrl: E2E_DATABASE_URL });
@@ -12,7 +13,8 @@ async function pendingAppointment() {
   const patient = await prisma.user.create({
     data: { name: "Turno Pendiente", email: `pendiente-${Date.now()}@ejemplo.test` },
   });
-  const start = new Date(Date.now() + 10 * 86_400_000);
+  // A las 3:07 no atiende nadie.
+  const start = zonedDate(addDays(todayKey(), 10), "03:07");
   return prisma.appointment.create({
     data: {
       patientId: patient.id,
@@ -44,6 +46,11 @@ test("login de admin → cambio de estado de un turno", async ({ page }) => {
   page.on("dialog", (d) => void d.accept());
   await page.getByRole("button", { name: "Cancelar" }).click();
   await expect(page.getByText("Cancelado", { exact: true })).toBeVisible();
+
+  // No cae en ninguna franja del profesional: al reabrirlo se ve el motivo y sigue cancelado.
+  await page.getByRole("button", { name: "Reabrir" }).click();
+  await expect(page.getByText("Ese horario ya no tiene lugar.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Reprogramar" })).toBeVisible();
 
   // El cambio quedó guardado y registrado.
   expect((await prisma.appointment.findUniqueOrThrow({ where: { id } })).status).toBe("CANCELLED");

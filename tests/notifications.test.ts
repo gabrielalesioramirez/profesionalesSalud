@@ -121,11 +121,11 @@ describe("emails de turnos", () => {
 
   it("desde el panel se envía después de responder, y repetir el mismo estado no repite el aviso", async () => {
     const a = await appointment({ inHours: 48, status: "PENDING" });
-    await setAppointmentStatus(form({ id: a.id, status: "CONFIRMED" }));
+    await setAppointmentStatus(null, form({ id: a.id, status: "CONFIRMED" }));
     expect(mails()).toHaveLength(0);
     await Promise.all(pending.map((fn) => fn()));
     expect(mails()).toHaveLength(1);
-    await setAppointmentStatus(form({ id: a.id, status: "CONFIRMED" }));
+    await setAppointmentStatus(null, form({ id: a.id, status: "CONFIRMED" }));
     expect(pending).toHaveLength(1);
   });
 });

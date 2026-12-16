@@ -57,6 +57,8 @@ export type SlotQuery = {
   days: number;
   /** Turno a ignorar en el cálculo (al reprogramar, el turno original). */
   excludeAppointmentId?: string;
+  /** Saltea minLeadHours y windowDays (para el consultorio). Cupos y bloqueos se revisan igual. */
+  ignoreBookingWindow?: boolean;
   db?: Db;
   now?: Date;
 };
@@ -103,8 +105,10 @@ export async function getSlotsByDay(q: SlotQuery): Promise<Map<string, Slot[]>> 
   ]);
   const localLimit = settings.maxConcurrentPatients;
 
-  const earliest = addMinutes(now, clinicConfig.booking.minLeadHours * 60);
-  const latest = zonedDate(addDays(toDateKey(now), clinicConfig.booking.windowDays + 1), "00:00");
+  const earliest = q.ignoreBookingWindow ? now : addMinutes(now, clinicConfig.booking.minLeadHours * 60);
+  const latest = q.ignoreBookingWindow
+    ? rangeEnd
+    : zonedDate(addDays(toDateKey(now), clinicConfig.booking.windowDays + 1), "00:00");
 
   for (let i = 0; i < q.days; i++) {
     const dateKey = addDays(q.fromKey, i);

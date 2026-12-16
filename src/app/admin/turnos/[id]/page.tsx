@@ -34,7 +34,10 @@ export default async function AppointmentDetailPage({
     take: 8,
   });
 
-  const canReschedule = ["PENDING", "CONFIRMED"].includes(a.status);
+  const now = new Date();
+  // Un turno cancelado se puede pasar a otro horario si el suyo ya no tiene lugar para reabrirlo.
+  const canReschedule =
+    ["PENDING", "CONFIRMED"].includes(a.status) || (a.status === "CANCELLED" && a.start > now && !a.patient.deletedAt);
   const rDate = isDateKey(sp.fecha) ? sp.fecha : toDateKey(a.start) >= todayKey() ? toDateKey(a.start) : todayKey();
   const slots = canReschedule
     ? await getSlotsForDay({
@@ -67,7 +70,7 @@ export default async function AppointmentDetailPage({
               {a.notes && <Item label="Comentarios" value={a.notes} wide />}
             </dl>
             <div className="border-t border-line pt-4">
-              <StatusActions id={a.id} status={a.status} isPast={a.start <= new Date()} />
+              <StatusActions id={a.id} status={a.status} isPast={a.start <= now} />
             </div>
           </Card>
 

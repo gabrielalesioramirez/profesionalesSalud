@@ -56,8 +56,8 @@ beforeEach(async () => {
 describe("auditoría", () => {
   it("cambio de estado desde el panel; repetirlo no agrega otra fila", async () => {
     const a = await appointment();
-    await setAppointmentStatus(form({ id: a.id, status: "NO_SHOW" }));
-    await setAppointmentStatus(form({ id: a.id, status: "NO_SHOW" }));
+    await setAppointmentStatus(null, form({ id: a.id, status: "NO_SHOW" }));
+    await setAppointmentStatus(null, form({ id: a.id, status: "NO_SHOW" }));
     expect(await logs()).toMatchObject([
       {
         actorId: me.id,

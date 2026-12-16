@@ -65,7 +65,9 @@ describe("getSlotsByDay", () => {
 
   // El viernes anterior, para que la anticipación mínima no influya.
   const before = at("10:00", addDays(MONDAY, -3));
-  const slots = async (o: { service?: string; from?: string; days?: number; now?: Date; exclude?: string } = {}) =>
+  const slots = async (
+    o: { service?: string; from?: string; days?: number; now?: Date; exclude?: string; staff?: boolean } = {},
+  ) =>
     getSlotsByDay({
       professionalId,
       serviceId: o.service ?? serviceId,
@@ -73,6 +75,7 @@ describe("getSlotsByDay", () => {
       days: o.days ?? 1,
       now: o.now ?? before,
       excludeAppointmentId: o.exclude,
+      ignoreBookingWindow: o.staff,
     });
   const times = async (o?: Parameters<typeof slots>[0]) =>
     ((await slots(o)).get(o?.from ?? MONDAY) ?? []).map((s) => s.time);
@@ -103,6 +106,15 @@ describe("getSlotsByDay", () => {
     otherProId = (await prisma.professional.create({ data: { ...pro, name: "Otro" } })).id;
   });
   afterAll(() => localLimit(0));
+
+  it("el consultorio saltea la anticipación y la ventana, pero no ve horarios que ya empezaron", async () => {
+    const now = at("09:30");
+    expect(await times({ now })).toEqual([]);
+    expect(await times({ now, staff: true })).toEqual(["10:00", "11:00"]);
+    const far = addDays(MONDAY, 70);
+    expect(await times({ from: far })).toEqual([]);
+    expect(await times({ from: far, staff: true })).toEqual(["09:00", "10:00", "11:00"]);
+  });
 
   it("franja: el turno tiene que terminar adentro, y solo el día que atiende", async () => {
     const week = await slots({ days: 7 });

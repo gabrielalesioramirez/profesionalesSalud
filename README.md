@@ -147,6 +147,7 @@ Para un profesional P, un servicio S y un día D (en hora local del consultorio)
 5. Cualquier otro turno activo de P que se superponga (otro servicio u otro horario) bloquea el horario.
 6. **Límite del local:** se calcula el pico de pacientes presentes en el consultorio durante el turno, sumando todos los profesionales. Cupos libres = mín(cupo del servicio, límite − pico). Si llega a 0, el horario deja de ofrecerse y el paciente puede anotarse en la lista de espera. Se configura en *Panel → Configuración*.
 7. Al confirmar se repite el cálculo dentro de una transacción serializable, así no se venden más cupos de los que hay. Si choca con otra reserva simultánea se reintenta hasta 3 veces; si no alcanza, se le pide al paciente que pruebe de nuevo. El paciente tampoco puede tener dos turnos superpuestos.
+8. **Reabrir** desde el panel un turno que todavía no pasó repite esa misma revisión. El consultorio puede saltear `minLeadHours` y `windowDays`, pero no el cupo, los bloqueos, el límite del local ni la superposición. Si el horario ya no tiene lugar, el turno cancelado se puede reprogramar desde su ficha. En un turno que ya pasó solo se corrige el registro (*Asistió*, *Ausente*, *Confirmado*), y uno cancelado no se reabre.
 
 Política: el paciente cancela o reprograma online hasta `cancellationHours` antes.
 
