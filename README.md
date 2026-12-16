@@ -6,7 +6,7 @@ Molde reutilizable para consultorios de kinesiología, psicología, estética y 
 
 | Capa | Elección | Por qué |
 |---|---|---|
-| Framework | **Next.js 15** (App Router, Server Actions) + React 19 | Un solo proyecto para el sitio, la API y el panel; se despliega fácil (Vercel, Railway, VPS) |
+| Framework | **Next.js 16** (App Router, Server Actions) + React 19 | Un solo proyecto para el sitio, la API y el panel; se despliega fácil (Vercel, Railway, VPS) |
 | Lenguaje | **TypeScript** estricto + **zod** | Tipado de punta a punta y validación en el servidor |
 | Base de datos | **Prisma 6** + **PostgreSQL 16**, con migraciones | El mismo motor en desarrollo (Docker) y en producción |
 | Auth | **Auth.js v5** (Google OAuth + email/contraseña, sesión JWT) | Dos roles: `PATIENT` y `ADMIN`; verificación de email y recuperación de contraseña |

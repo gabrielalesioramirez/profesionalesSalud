@@ -7,6 +7,7 @@ import { peakOccupancy } from "@/lib/availability";
 import { ACTIVE_STATUSES, APPOINTMENT_STATUSES, STATUS_LABEL, MODALITY_LABEL } from "@/lib/constants";
 import {
   addDays,
+  addMinutes,
   dateKeyToDate,
   formatLongDate,
   formatShortDate,
@@ -66,6 +67,7 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
   const sp = await searchParams;
   await requireAdmin();
 
+  const now = new Date();
   const view: View = sp.vista === "semana" || sp.vista === "lista" ? sp.vista : "dia";
   const date = isDateKey(sp.fecha) ? sp.fecha : todayKey();
   const fromKey = view === "semana" ? startOfWeek(date) : date;
@@ -111,9 +113,9 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
     prisma.waitlistOffer.findMany({
       where: {
         trigger: "RELEASE",
-        start: { gt: new Date() },
+        start: { gt: now },
         bookedAppointmentId: null,
-        createdAt: { gte: new Date(Date.now() - 2 * 86_400_000) },
+        createdAt: { gte: addMinutes(now, -2 * 24 * 60) },
       },
       select: { start: true, serviceId: true, professionalId: true },
     }),
@@ -134,7 +136,6 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
     return `/admin?${q.toString()}`;
   };
   const step = view === "semana" ? 7 : 1;
-  const now = new Date();
   const active = appointments.filter((a) => ACTIVE_STATUSES.includes(a.status));
   const pending = appointments.filter((a) => a.status === "PENDING").length;
   const limit = settings.maxConcurrentPatients;

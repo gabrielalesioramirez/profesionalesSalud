@@ -1,13 +1,11 @@
-import { FlatCompat } from "@eslint/eslintrc";
+import nextVitals from "eslint-config-next/core-web-vitals";
 import prettier from "eslint-config-prettier/flat";
 import { defineConfig, globalIgnores } from "eslint/config";
 import tseslint from "typescript-eslint";
 
-const compat = new FlatCompat({ baseDirectory: import.meta.dirname });
-
 export default defineConfig([
   globalIgnores(["node_modules/", ".next/", "out/", "next-env.d.ts", "playwright-report/", "test-results/"]),
-  ...compat.extends("next/core-web-vitals"),
+  ...nextVitals,
   {
     files: ["**/*.{ts,tsx}"],
     // Reglas con información de tipos: detectan, por ejemplo, una promesa sin await.

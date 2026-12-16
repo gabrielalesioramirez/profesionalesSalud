@@ -38,7 +38,10 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // `next dev` crearía un AGENTS.md en el repositorio con instrucciones para asistentes de IA.
+  agentRules: false,
   experimental: {
+    agentUpgrade: false,
     // Permite subir fotos de hasta ~5 MB desde el panel.
     serverActions: { bodySizeLimit: "6mb" },
   },

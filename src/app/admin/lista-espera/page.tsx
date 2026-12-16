@@ -3,7 +3,7 @@ import { prisma } from "@/lib/db";
 import { requireAdmin } from "@/lib/session";
 import { WAITLIST_STATUS_LABEL } from "@/lib/constants";
 import { emailEnabled, whatsappEnabled } from "@/lib/messaging";
-import { dateKeyToDate, formatShortDate, formatDateTime } from "@/lib/time";
+import { addMinutes, dateKeyToDate, formatShortDate, formatDateTime } from "@/lib/time";
 import { whatsappTo } from "@/lib/format";
 import { deleteWaitlistEntry, setWaitlistStatus } from "@/actions/admin/catalog";
 import { PageHeader } from "@/components/admin/page-header";
@@ -20,7 +20,8 @@ export default async function WaitlistPage({ searchParams }: { searchParams: Pro
   await requireAdmin();
   const { ver } = await searchParams;
   const tab: Tab = ver === "cerrados" ? "cerrados" : "activos";
-  const since = new Date(Date.now() - 7 * 86_400_000);
+  const now = new Date();
+  const since = addMinutes(now, -7 * 24 * 60);
 
   const [entries, offers, professionals] = await Promise.all([
     prisma.waitlistEntry.findMany({
@@ -56,7 +57,6 @@ export default async function WaitlistPage({ searchParams }: { searchParams: Pro
     s.offers.push(o);
     slots.set(key, s);
   }
-  const now = new Date();
 
   return (
     <>
